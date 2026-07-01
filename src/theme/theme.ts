@@ -29,6 +29,30 @@ export const typography = {
   small: 14
 };
 
+export const elevations = {
+  level1: {
+    shadowColor: "#2B211B",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 1
+  },
+  level2: {
+    shadowColor: "#2B211B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 3
+  },
+  level3: {
+    shadowColor: "#2B211B",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 22,
+    elevation: 6
+  }
+};
+
 export const navigationTheme = {
   ...DefaultTheme,
   colors: {

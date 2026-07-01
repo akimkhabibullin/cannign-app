@@ -156,7 +156,7 @@ export const recipes: Recipe[] = [
     cookTime: 20,
     difficulty: "Easy",
     yield: "2 quart jars",
-    isPremium: false,
+    isPremium: true,
     heroColor: "#D99E3B",
     ingredients: [
       { name: "Apples", amount: 1200, unit: "g" },
@@ -184,7 +184,7 @@ export const recipes: Recipe[] = [
     cookTime: 60,
     difficulty: "Medium",
     yield: "5 half-pint jars",
-    isPremium: false,
+    isPremium: true,
     heroColor: "#B23A2F",
     ingredients: [
       { name: "Tomatoes", amount: 1500, unit: "g" },
@@ -214,7 +214,7 @@ export const recipes: Recipe[] = [
     cookTime: 45,
     difficulty: "Easy",
     yield: "4 pint jars",
-    isPremium: false,
+    isPremium: true,
     heroColor: "#D96732",
     ingredients: [
       { name: "Bell peppers", amount: 1500, unit: "g" },
@@ -244,7 +244,7 @@ export const recipes: Recipe[] = [
     cookTime: 25,
     difficulty: "Easy",
     yield: "3 half-pint jars",
-    isPremium: false,
+    isPremium: true,
     heroColor: "#55334E",
     ingredients: [
       { name: "Black currants", amount: 900, unit: "g" },

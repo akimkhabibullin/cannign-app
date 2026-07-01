@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
+import { BlurView } from "expo-blur";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Recipe } from "../data/recipes";
-import { colors } from "../theme/theme";
+import { colors, elevations } from "../theme/theme";
 
 type Props = {
   recipe: Recipe;
@@ -30,6 +31,11 @@ export function RecipeCard({ recipe, favorite, locked, onPress }: Props) {
           <Text style={styles.meta}>{recipe.prepTime + recipe.cookTime} min</Text>
           <Text style={styles.meta}>{recipe.difficulty}</Text>
           <Text style={styles.meta}>{recipe.yield}</Text>
+          {locked ? (
+            <BlurView intensity={36} tint="light" style={styles.metaLock}>
+              <Ionicons name="lock-closed" size={17} color={colors.amber} />
+            </BlurView>
+          ) : null}
         </View>
       </View>
     </Pressable>
@@ -43,7 +49,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     overflow: "hidden",
-    marginBottom: 14
+    marginBottom: 14,
+    ...elevations.level1
   },
   image: {
     height: 104,
@@ -77,13 +84,26 @@ const styles = StyleSheet.create({
     lineHeight: 22
   },
   metaRow: {
+    minHeight: 24,
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 8
+    gap: 8,
+    overflow: "hidden",
+    borderRadius: 7
   },
   meta: {
     color: colors.green,
     fontSize: 14,
     fontWeight: "700"
+  },
+  metaLock: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,248,238,0.54)"
   }
 });

@@ -1,8 +1,12 @@
-import { NavigatorScreenParams } from "@react-navigation/native";
+export type TabName = "Home" | "Recipes" | "Favorites" | "Shopping";
 
 export type RootStackParamList = {
-  Tabs: NavigatorScreenParams<TabParamList> | undefined;
+  Tabs: { screen?: TabName } | undefined;
   RecipeDetail: { recipeId: string };
+  Account: undefined;
+  Premium: undefined;
+  Settings: undefined;
+  Help: undefined;
 };
 
 export type TabParamList = {

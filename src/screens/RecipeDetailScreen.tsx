@@ -1,11 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ReactNode, useRef } from "react";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppMenu } from "../components/AppMenu";
 import { recipes } from "../data/recipes";
 import { RootStackParamList } from "../navigation/types";
 import { useAppStore } from "../store/useAppStore";
-import { colors } from "../theme/theme";
+import { colors, elevations } from "../theme/theme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "RecipeDetail">;
 
@@ -34,6 +37,9 @@ export function RecipeDetailScreen({ route }: Props) {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.menuRow}>
+        <AppMenu />
+      </View>
       <LinearGradient colors={[recipe.heroColor, "#2B211B"]} style={styles.hero}>
         <Text style={styles.category}>{recipe.category}</Text>
         <Text style={styles.heroTitle}>{recipe.title}</Text>
@@ -52,53 +58,67 @@ export function RecipeDetailScreen({ route }: Props) {
       ) : null}
 
       <View style={styles.actionRow}>
-        <Pressable style={styles.iconButton} onPress={() => toggleFavorite(recipe.id)}>
-          <Ionicons name={favorite ? "heart" : "heart-outline"} size={23} color={colors.berry} />
-          <Text style={styles.iconButtonText}>{favorite ? "Saved" : "Save"}</Text>
-        </Pressable>
-        <Pressable style={styles.iconButton} onPress={() => toggleShoppingRecipe(recipe.id)}>
-          <Ionicons name={inShoppingList ? "basket" : "basket-outline"} size={23} color={colors.green} />
-          <Text style={styles.iconButtonText}>{inShoppingList ? "Added" : "List"}</Text>
-        </Pressable>
-        <Pressable style={styles.iconButton} onPress={toggleUnits}>
-          <Ionicons name="scale-outline" size={23} color={colors.ink} />
-          <Text style={styles.iconButtonText}>{metric ? "Metric" : "Imperial"}</Text>
-        </Pressable>
+        <AnimatedActionButton
+          icon={<Ionicons name={favorite ? "heart" : "heart-outline"} size={23} color={colors.berry} />}
+          label={favorite ? "Saved" : "Save"}
+          onPress={() => toggleFavorite(recipe.id)}
+        />
+        <AnimatedActionButton
+          icon={<Ionicons name={inShoppingList ? "basket" : "basket-outline"} size={23} color={colors.green} />}
+          label={inShoppingList ? "Added" : "List"}
+          onPress={() => toggleShoppingRecipe(recipe.id)}
+        />
+        <AnimatedActionButton
+          icon={<Ionicons name="scale-outline" size={23} color={colors.ink} />}
+          label={metric ? "Metric" : "Imperial"}
+          onPress={toggleUnits}
+        />
       </View>
 
-      <View style={styles.metaGrid}>
-        <Meta label="Prep" value={`${recipe.prepTime} min`} />
-        <Meta label="Cook" value={`${recipe.cookTime} min`} />
-        <Meta label="Yield" value={recipe.yield} />
-        <Meta label="Level" value={recipe.difficulty} />
-      </View>
+      <View style={styles.lockableContent}>
+        <View style={styles.metaGrid}>
+          <Meta label="Prep" value={`${recipe.prepTime} min`} />
+          <Meta label="Cook" value={`${recipe.cookTime} min`} />
+          <Meta label="Yield" value={recipe.yield} />
+          <Meta label="Level" value={recipe.difficulty} />
+        </View>
 
-      <Text style={styles.sectionTitle}>Ingredients</Text>
-      <View style={styles.panel}>
-        {recipe.ingredients.map((ingredient) => (
-          <View key={ingredient.name} style={styles.ingredientRow}>
-            <Text style={styles.text}>{ingredient.name}</Text>
-            <Text style={styles.ingredientAmount}>
-              {ingredient.amount} {ingredient.unit}
-            </Text>
+        <Text style={styles.sectionTitle}>Ingredients</Text>
+        <View style={styles.panel}>
+          {recipe.ingredients.map((ingredient) => (
+            <View key={ingredient.name} style={styles.ingredientRow}>
+              <Text style={styles.text}>{ingredient.name}</Text>
+              <Text style={styles.ingredientAmount}>
+                {ingredient.amount} {ingredient.unit}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        <Text style={styles.sectionTitle}>Steps</Text>
+        {recipe.steps.map((step, index) => (
+          <View key={step} style={styles.stepRow}>
+            <Text style={styles.stepNumber}>{index + 1}</Text>
+            <Text style={styles.stepText}>{step}</Text>
           </View>
         ))}
-      </View>
 
-      <Text style={styles.sectionTitle}>Steps</Text>
-      {recipe.steps.map((step, index) => (
-        <View key={step} style={styles.stepRow}>
-          <Text style={styles.stepNumber}>{index + 1}</Text>
-          <Text style={styles.stepText}>{step}</Text>
+        <Text style={styles.sectionTitle}>Grandmother&apos;s notes</Text>
+        <View style={styles.panel}>
+          {recipe.tips.map((tip) => (
+            <Text key={tip} style={styles.text}>- {tip}</Text>
+          ))}
+          <Text style={styles.story}>{recipe.originStory}</Text>
         </View>
-      ))}
 
-      <Text style={styles.sectionTitle}>Grandmother&apos;s notes</Text>
-      <View style={styles.panel}>
-        {recipe.tips.map((tip) => (
-          <Text key={tip} style={styles.text}>- {tip}</Text>
-        ))}
-        <Text style={styles.story}>{recipe.originStory}</Text>
+        {locked ? (
+          <BlurView intensity={58} tint="light" style={styles.detailLockOverlay}>
+            <View style={styles.detailLockBadge}>
+              <Ionicons name="lock-closed" size={36} color={colors.amber} />
+              <Text style={styles.detailLockText}>Premium content</Text>
+            </View>
+          </BlurView>
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -113,12 +133,43 @@ function Meta({ label, value }: { label: string; value: string }) {
   );
 }
 
+function AnimatedActionButton({ icon, label, onPress }: { icon: ReactNode; label: string; onPress: () => void }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const lift = useRef(new Animated.Value(0)).current;
+
+  function handlePress() {
+    Animated.parallel([
+      Animated.sequence([
+        Animated.timing(scale, { toValue: 0.94, duration: 70, useNativeDriver: true }),
+        Animated.spring(scale, { toValue: 1, damping: 9, stiffness: 260, useNativeDriver: true })
+      ]),
+      Animated.sequence([
+        Animated.timing(lift, { toValue: -4, duration: 110, useNativeDriver: true }),
+        Animated.spring(lift, { toValue: 0, damping: 10, stiffness: 210, useNativeDriver: true })
+      ])
+    ]).start();
+    onPress();
+  }
+
+  return (
+    <Animated.View style={[styles.iconButtonWrap, { transform: [{ scale }, { translateY: lift }] }]}>
+      <Pressable accessibilityRole="button" style={styles.iconButton} onPress={handlePress}>
+        {icon}
+        <Text style={styles.iconButtonText}>{label}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
   content: {
     padding: 18,
-    paddingTop: 88,
+    paddingTop: 84,
     paddingBottom: 44,
     gap: 18
+  },
+  menuRow: {
+    alignItems: "flex-end"
   },
   center: {
     flex: 1,
@@ -130,7 +181,8 @@ const styles = StyleSheet.create({
     minHeight: 260,
     borderRadius: 8,
     padding: 22,
-    justifyContent: "flex-end"
+    justifyContent: "flex-end",
+    ...elevations.level2
   },
   category: {
     color: colors.paper,
@@ -161,7 +213,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     padding: 18,
-    gap: 10
+    gap: 10,
+    ...elevations.level1
   },
   lockedTitle: {
     color: colors.ink,
@@ -185,8 +238,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10
   },
-  iconButton: {
+  iconButtonWrap: {
     flex: 1,
+    ...elevations.level1
+  },
+  iconButton: {
     minHeight: 54,
     borderRadius: 8,
     backgroundColor: colors.white,
@@ -207,12 +263,47 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 10
   },
+  lockableContent: {
+    position: "relative",
+    gap: 18,
+    overflow: "hidden",
+    borderRadius: 8
+  },
+  detailLockOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    minHeight: 420,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,248,238,0.56)"
+  },
+  detailLockBadge: {
+    minWidth: 172,
+    minHeight: 132,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(216,154,43,0.5)",
+    backgroundColor: "rgba(255,255,255,0.76)",
+    ...elevations.level2
+  },
+  detailLockText: {
+    color: colors.ink,
+    fontSize: 17,
+    fontWeight: "900"
+  },
   metaBox: {
     flexBasis: "47%",
     flexGrow: 1,
     backgroundColor: colors.leaf,
     borderRadius: 8,
-    padding: 14
+    padding: 14,
+    ...elevations.level1
   },
   metaLabel: {
     color: colors.green,
@@ -236,7 +327,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     padding: 16,
-    gap: 10
+    gap: 10,
+    ...elevations.level1
   },
   ingredientRow: {
     minHeight: 38,
@@ -257,7 +349,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.line,
-    padding: 14
+    padding: 14,
+    ...elevations.level1
   },
   stepNumber: {
     width: 34,

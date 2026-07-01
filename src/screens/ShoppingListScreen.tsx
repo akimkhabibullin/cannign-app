@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppMenu } from "../components/AppMenu";
 import { recipes } from "../data/recipes";
 import { useAppStore } from "../store/useAppStore";
 import { colors } from "../theme/theme";
@@ -28,8 +29,13 @@ export function ShoppingListScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Shopping list</Text>
-      <Text style={styles.subtitle}>Add recipes from the detail screen and the ingredients combine here.</Text>
+      <View style={styles.header}>
+        <View style={styles.headerText}>
+          <Text style={styles.title}>Shopping list</Text>
+          <Text style={styles.subtitle}>Add recipes from the detail screen and the ingredients combine here.</Text>
+        </View>
+        <AppMenu />
+      </View>
 
       {selectedRecipes.length === 0 ? (
         <View style={styles.panel}>
@@ -59,9 +65,18 @@ export function ShoppingListScreen() {
 const styles = StyleSheet.create({
   content: {
     padding: 18,
-    paddingTop: 72,
+    paddingTop: 56,
     paddingBottom: 120,
     gap: 16
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 14
+  },
+  headerText: {
+    flex: 1
   },
   title: {
     color: colors.ink,

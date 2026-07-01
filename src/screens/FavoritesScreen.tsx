@@ -1,6 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { FlatList, StyleSheet, Text, View } from "react-native";
+import { AppMenu } from "../components/AppMenu";
 import { RecipeCard } from "../components/RecipeCard";
 import { recipes } from "../data/recipes";
 import { RootStackParamList } from "../navigation/types";
@@ -17,47 +18,92 @@ export function FavoritesScreen() {
 
   if (favorites.length === 0) {
     return (
-      <View style={styles.empty}>
-        <Text style={styles.title}>Saved recipes</Text>
-        <Text style={styles.text}>Tap the heart on any recipe to keep it here for the season.</Text>
+      <View style={styles.screen}>
+        <View style={styles.header}>
+          <View style={styles.headerText}>
+            <Text style={styles.title}>Saved recipes</Text>
+            <Text style={styles.text}>Tap the heart on any recipe to keep it here for the season.</Text>
+          </View>
+          <View style={styles.menuSlot}>
+            <AppMenu />
+          </View>
+        </View>
+        <View style={styles.emptyState} />
       </View>
     );
   }
 
   return (
-    <FlatList
-      data={favorites}
-      keyExtractor={(item) => item.id}
-      contentContainerStyle={styles.list}
-      renderItem={({ item }) => (
-        <RecipeCard
-          recipe={item}
-          favorite
-          locked={item.isPremium && !premiumUnlocked}
-          onPress={() => navigation.navigate("RecipeDetail", { recipeId: item.id })}
-        />
-      )}
-    />
+    <View style={styles.screen}>
+      <View style={styles.header}>
+        <View style={styles.headerText}>
+          <Text numberOfLines={1} style={styles.title}>Saved recipes</Text>
+        </View>
+        <View style={styles.menuSlot}>
+          <AppMenu />
+        </View>
+      </View>
+      <FlatList
+        data={favorites}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.list}
+        renderItem={({ item }) => (
+          <RecipeCard
+            recipe={item}
+            favorite
+            locked={item.isPremium && !premiumUnlocked}
+            onPress={() => navigation.navigate("RecipeDetail", { recipeId: item.id })}
+          />
+        )}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.cream
+  },
   list: {
     padding: 18,
-    paddingTop: 72,
+    paddingTop: 12,
     paddingBottom: 120
   },
-  empty: {
+  header: {
+    minHeight: 84,
+    paddingHorizontal: 18,
+    paddingTop: 72,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 14,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+    backgroundColor: colors.cream,
+    zIndex: 2
+  },
+  headerText: {
     flex: 1,
-    justifyContent: "center",
-    padding: 28,
-    backgroundColor: colors.cream
+    minWidth: 0,
+    maxWidth: "72%",
+    paddingRight: 8
+  },
+  menuSlot: {
+    width: 52,
+    flexShrink: 0,
+    alignItems: "flex-end"
+  },
+  emptyState: {
+    flex: 1
   },
   title: {
     color: colors.ink,
     fontSize: 28,
     fontWeight: "900",
-    marginBottom: 8
+    marginBottom: 8,
+    flexShrink: 1
   },
   text: {
     color: colors.muted,
