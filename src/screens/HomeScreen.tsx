@@ -1,15 +1,18 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppMenu } from "../components/AppMenu";
-import { colors } from "../theme/theme";
+import { useAppStore } from "../store/useAppStore";
+import { colors, fonts } from "../theme/theme";
 
 export function HomeScreen() {
   const greeting = getGreeting();
+  const firstName = useAppStore((state) => state.firstName);
+  const displayName = firstName.trim() || "User";
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View style={styles.greetingBlock}>
-          <Text style={styles.greeting}>{greeting}, User</Text>
+          <Text style={styles.greeting}>{greeting}, {displayName}</Text>
         </View>
         <AppMenu />
       </View>
@@ -38,7 +41,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cream
   },
   header: {
-    paddingTop: 34,
+    paddingTop: 56,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -50,7 +53,8 @@ const styles = StyleSheet.create({
   greeting: {
     color: colors.ink,
     fontSize: 28,
-    lineHeight: 32,
-    fontWeight: "900"
+    lineHeight: 42,
+    paddingTop: 6,
+    fontFamily: fonts.brand
   }
 });

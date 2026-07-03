@@ -2,31 +2,50 @@ import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { ReactNode, useRef } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AppMenu } from "../components/AppMenu";
-import { recipes } from "../data/recipes";
+import { ReactNode, useEffect, useRef } from "react";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { recipeSafety } from "../data/recipes";
 import { RootStackParamList } from "../navigation/types";
 import { useAppStore } from "../store/useAppStore";
-import { colors, elevations } from "../theme/theme";
+import { useRecipeStore } from "../store/useRecipeStore";
+import { colors, elevations, fonts } from "../theme/theme";
+import {
+  CANNING_SAFETY_DISCLAIMER,
+  CanningSafety,
+  formatProcessingMethod,
+  getPressureCanningGuidance,
+  getWaterBathAdjustedTime
+} from "../utils/canningSafety";
 
 type Props = NativeStackScreenProps<RootStackParamList, "RecipeDetail">;
 
 export function RecipeDetailScreen({ route }: Props) {
+  const recipes = useRecipeStore((state) => state.recipes);
+  const loading = useRecipeStore((state) => state.loading);
+  const hasLoaded = useRecipeStore((state) => state.hasLoaded);
+  const loadRecipes = useRecipeStore((state) => state.loadRecipes);
   const recipe = recipes.find((item) => item.id === route.params.recipeId);
   const favoriteIds = useAppStore((state) => state.favoriteIds);
   const shoppingRecipeIds = useAppStore((state) => state.shoppingRecipeIds);
   const metric = useAppStore((state) => state.metric);
+  const altitudeFeet = useAppStore((state) => state.altitudeFeet);
   const premiumUnlocked = useAppStore((state) => state.premiumUnlocked);
   const toggleFavorite = useAppStore((state) => state.toggleFavorite);
   const toggleShoppingRecipe = useAppStore((state) => state.toggleShoppingRecipe);
   const toggleUnits = useAppStore((state) => state.toggleUnits);
+  const setAltitudeFeet = useAppStore((state) => state.setAltitudeFeet);
   const unlockPremiumForPreview = useAppStore((state) => state.unlockPremiumForPreview);
+
+  useEffect(() => {
+    if (!hasLoaded) {
+      void loadRecipes();
+    }
+  }, [hasLoaded, loadRecipes]);
 
   if (!recipe) {
     return (
       <View style={styles.center}>
-        <Text style={styles.title}>Recipe not found</Text>
+        <Text style={styles.title}>{loading ? "Loading recipe..." : "Recipe not found"}</Text>
       </View>
     );
   }
@@ -34,12 +53,10 @@ export function RecipeDetailScreen({ route }: Props) {
   const locked = recipe.isPremium && !premiumUnlocked;
   const favorite = favoriteIds.includes(recipe.id);
   const inShoppingList = shoppingRecipeIds.includes(recipe.id);
+  const safety = recipe.safety ?? recipeSafety[recipe.id];
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.menuRow}>
-        <AppMenu />
-      </View>
       <LinearGradient colors={[recipe.heroColor, "#2B211B"]} style={styles.hero}>
         <Text style={styles.category}>{recipe.category}</Text>
         <Text style={styles.heroTitle}>{recipe.title}</Text>
@@ -74,6 +91,47 @@ export function RecipeDetailScreen({ route }: Props) {
           onPress={toggleUnits}
         />
       </View>
+
+      {safety ? (
+        <View style={styles.safetyPanel}>
+          <View style={styles.safetyHeader}>
+            <Ionicons name="shield-checkmark-outline" size={24} color={colors.green} />
+            <Text style={styles.sectionTitle}>Canning safety</Text>
+          </View>
+
+          <Text style={styles.disclaimer}>{CANNING_SAFETY_DISCLAIMER}</Text>
+
+          <View style={styles.safetyGrid}>
+            <SafetyMeta label="Method" value={formatProcessingMethod(safety.processingMethod)} />
+            <SafetyMeta label="Jar size" value={safety.jarSize} />
+            <SafetyMeta label="Headspace" value={safety.headspace} />
+            <SafetyMeta
+              label="Base time"
+              value={safety.baseProcessingTimeMinutes === null ? "Not shelf-stable processing" : `${safety.baseProcessingTimeMinutes} min`}
+            />
+          </View>
+
+          <View style={styles.altitudeRow}>
+            <View style={styles.altitudeText}>
+              <Text style={styles.safetyLabel}>Your altitude</Text>
+              <Text style={styles.safetyBody}>Used for water-bath time and pressure guidance.</Text>
+            </View>
+            <TextInput
+              accessibilityLabel="Altitude in feet"
+              keyboardType="number-pad"
+              value={String(altitudeFeet)}
+              onChangeText={(value) => setAltitudeFeet(Number(value.replace(/[^0-9]/g, "")) || 0)}
+              style={styles.altitudeInput}
+            />
+          </View>
+
+          <Text style={styles.safetyBody}>{getAdjustedSafetyText(safety, altitudeFeet)}</Text>
+
+          <SafetyNote label="Storage" value={safety.storageGuidance} />
+          <SafetyNote label="Spoilage warning" value={safety.spoilageWarning} />
+          <SafetyNote label="Do not modify" value={safety.doNotModifyWarning ? safety.safetyNotes : "Use only tested substitutions."} />
+        </View>
+      ) : null}
 
       <View style={styles.lockableContent}>
         <View style={styles.metaGrid}>
@@ -133,6 +191,41 @@ function Meta({ label, value }: { label: string; value: string }) {
   );
 }
 
+function SafetyMeta({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.safetyMeta}>
+      <Text style={styles.safetyLabel}>{label}</Text>
+      <Text style={styles.safetyValue}>{value}</Text>
+    </View>
+  );
+}
+
+function SafetyNote({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.safetyNote}>
+      <Text style={styles.safetyLabel}>{label}</Text>
+      <Text style={styles.safetyBody}>{value}</Text>
+    </View>
+  );
+}
+
+function getAdjustedSafetyText(safety: CanningSafety, altitudeFeet: number) {
+  if (safety.processingMethod === "water_bath") {
+    const adjustedTime = getWaterBathAdjustedTime(safety.baseProcessingTimeMinutes, altitudeFeet);
+    return adjustedTime === null
+      ? "No shelf-stable processing time is provided for this recipe."
+      : `Adjusted processing time: ${adjustedTime} min at ${altitudeFeet} ft.`;
+  }
+
+  if (safety.processingMethod === "pressure_canning") {
+    const weighted = getPressureCanningGuidance(altitudeFeet, "weighted");
+    const dial = getPressureCanningGuidance(altitudeFeet, "dial");
+    return `Pressure guidance at ${altitudeFeet} ft: weighted gauge ${weighted} lb, dial gauge ${dial} lb. Verify time and pressure with a tested source.`;
+  }
+
+  return "No altitude-adjusted shelf-stable processing applies to this method.";
+}
+
 function AnimatedActionButton({ icon, label, onPress }: { icon: ReactNode; label: string; onPress: () => void }) {
   const scale = useRef(new Animated.Value(1)).current;
   const lift = useRef(new Animated.Value(0)).current;
@@ -168,9 +261,6 @@ const styles = StyleSheet.create({
     paddingBottom: 44,
     gap: 18
   },
-  menuRow: {
-    alignItems: "flex-end"
-  },
   center: {
     flex: 1,
     alignItems: "center",
@@ -193,8 +283,9 @@ const styles = StyleSheet.create({
   heroTitle: {
     color: colors.white,
     fontSize: 34,
-    lineHeight: 38,
-    fontWeight: "900"
+    lineHeight: 50,
+    paddingTop: 8,
+    fontFamily: fonts.brand
   },
   heroSubtitle: {
     color: colors.paper,
@@ -237,6 +328,80 @@ const styles = StyleSheet.create({
   actionRow: {
     flexDirection: "row",
     gap: 10
+  },
+  safetyPanel: {
+    backgroundColor: colors.white,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
+    gap: 14,
+    ...elevations.level1
+  },
+  safetyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8
+  },
+  disclaimer: {
+    color: colors.muted,
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: "700"
+  },
+  safetyGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10
+  },
+  safetyMeta: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    borderRadius: 8,
+    backgroundColor: colors.paper,
+    padding: 12
+  },
+  safetyLabel: {
+    color: colors.green,
+    fontSize: 13,
+    fontWeight: "900"
+  },
+  safetyValue: {
+    color: colors.ink,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: "800",
+    marginTop: 3
+  },
+  altitudeRow: {
+    minHeight: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12
+  },
+  altitudeText: {
+    flex: 1
+  },
+  altitudeInput: {
+    width: 96,
+    minHeight: 48,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.cream,
+    color: colors.ink,
+    fontSize: 17,
+    fontWeight: "800",
+    textAlign: "center"
+  },
+  safetyNote: {
+    gap: 4
+  },
+  safetyBody: {
+    color: colors.ink,
+    fontSize: 16,
+    lineHeight: 23
   },
   iconButtonWrap: {
     flex: 1,
@@ -319,7 +484,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: colors.ink,
     fontSize: 23,
-    fontWeight: "900"
+    fontFamily: fonts.brand
   },
   panel: {
     backgroundColor: colors.white,

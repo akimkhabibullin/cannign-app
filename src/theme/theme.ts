@@ -29,6 +29,10 @@ export const typography = {
   small: 14
 };
 
+export const fonts = {
+  brand: "PlaywriteDEGrund-Regular"
+};
+
 export const elevations = {
   level1: {
     shadowColor: "#2B211B",

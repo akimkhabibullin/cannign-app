@@ -9,6 +9,7 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "proxy:metro-ipv4": "node scripts/ipv4-metro-proxy.mjs",
+    "test:supabase": "node --env-file=.env scripts/test-supabase.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -17,11 +18,15 @@
     "@react-navigation/bottom-tabs": "latest",
     "@react-navigation/native": "latest",
     "@react-navigation/native-stack": "latest",
-    "expo": "latest",
+    "@supabase/supabase-js": "^2.110.0",
+    "expo": "~56.0.13",
+    "expo-apple-authentication": "^57.0.0",
     "expo-blur": "latest",
+    "expo-constants": "^56.0.19",
     "expo-font": "~56.0.7",
     "expo-haptics": "latest",
     "expo-linear-gradient": "latest",
+    "expo-notifications": "^57.0.3",
     "expo-status-bar": "latest",
     "react": "19.2.3",
     "react-native": "latest",
@@ -29,12 +34,14 @@
     "react-native-reanimated": "4.3.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "latest",
+    "react-native-url-polyfill": "^3.0.0",
     "react-native-worklets": "0.8.3",
     "zustand": "latest"
   },
   "devDependencies": {
     "@babel/core": "latest",
     "@types/react": "latest",
+    "babel-preset-expo": "^57.0.1",
     "typescript": "latest"
   }
 }

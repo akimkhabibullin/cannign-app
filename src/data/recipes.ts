@@ -1,3 +1,5 @@
+import { CanningSafety } from "../utils/canningSafety";
+
 export type RecipeCategory =
   | "Varenie"
   | "Pickles"
@@ -28,6 +30,7 @@ export type Recipe = {
   steps: string[];
   tips: string[];
   originStory: string;
+  safety?: CanningSafety;
 };
 
 export const recipes: Recipe[] = [
@@ -330,3 +333,192 @@ export const categories: RecipeCategory[] = [
   "Winter Salads",
   "Mushrooms"
 ];
+
+const standardWaterBathNote =
+  "Increase water-bath processing time by altitude. Verify the exact time, jar size, and acidity with Ball, USDA/NCHFP-style guidance, or your local extension office.";
+
+const testedSourceNote =
+  "Use this as organization guidance only; verify against a tested source such as Ball, university extension, USDA/NCHFP-style resources, or a local extension office.";
+
+export const recipeSafety: Record<string, CanningSafety> = {
+  "strawberry-varenie": {
+    processingMethod: "water_bath",
+    acidityLevel: "high_acid",
+    shelfStable: true,
+    requiresRefrigeration: false,
+    jarSize: "half-pint",
+    headspace: "1/4 inch",
+    baseProcessingTimeMinutes: 10,
+    altitudeAdjustmentNotes: standardWaterBathNote,
+    pressureCanningNotes: "Pressure canning is not used for this high-acid fruit preserve.",
+    safetyNotes: "Use tested jam proportions and do not reduce sugar or acid without a tested low-sugar formula.",
+    testedSourceNote,
+    beginnerFriendly: true,
+    storageGuidance: "Store sealed jars in a cool, dark place. Refrigerate after opening.",
+    spoilageWarning: "Discard jars with mold, gas, leaking, off odors, or failed seals.",
+    equipmentNeeded: ["Boiling-water canner", "Half-pint jars", "New lids", "Jar lifter", "Clean towels"],
+    doNotModifyWarning: true
+  },
+  "pickled-cucumbers": {
+    processingMethod: "water_bath",
+    acidityLevel: "acidified",
+    shelfStable: true,
+    requiresRefrigeration: false,
+    jarSize: "quart",
+    headspace: "1/2 inch",
+    baseProcessingTimeMinutes: 15,
+    altitudeAdjustmentNotes: standardWaterBathNote,
+    pressureCanningNotes: "Pressure canning is not the standard method for acidified cucumber pickles.",
+    safetyNotes: "Do not lower vinegar, salt, or processing time. Use vinegar strength specified by a tested recipe.",
+    testedSourceNote,
+    beginnerFriendly: true,
+    storageGuidance: "Store sealed jars in a cool, dark place. Refrigerate after opening.",
+    spoilageWarning: "Discard soft, slimy, fizzy, leaking, cloudy, or foul-smelling jars.",
+    equipmentNeeded: ["Boiling-water canner", "Quart jars", "New lids", "Jar lifter", "Vinegar 5% or recipe-specified strength"],
+    doNotModifyWarning: true
+  },
+  "kvashenaya-kapusta": {
+    processingMethod: "fermentation",
+    acidityLevel: "unknown",
+    shelfStable: false,
+    requiresRefrigeration: true,
+    jarSize: "fermentation crock",
+    headspace: "keep submerged under brine",
+    baseProcessingTimeMinutes: null,
+    altitudeAdjustmentNotes: "Altitude adjustment is not used for refrigerator ferments.",
+    pressureCanningNotes: "Do not pressure can this ferment unless using a tested shelf-stable process.",
+    safetyNotes: "Ferments must stay submerged under brine and should be refrigerated after fermentation.",
+    testedSourceNote,
+    beginnerFriendly: true,
+    storageGuidance: "Refrigerate after active fermentation and keep cabbage below brine.",
+    spoilageWarning: "Discard if mold penetrates below the surface, texture is slimy, or odor is rotten rather than pleasantly sour.",
+    equipmentNeeded: ["Fermentation crock or jar", "Fermentation weight", "Non-iodized salt"],
+    doNotModifyWarning: true
+  },
+  "pickled-tomatoes": {
+    processingMethod: "water_bath",
+    acidityLevel: "acidified",
+    shelfStable: true,
+    requiresRefrigeration: false,
+    jarSize: "quart",
+    headspace: "1/2 inch",
+    baseProcessingTimeMinutes: 15,
+    altitudeAdjustmentNotes: standardWaterBathNote,
+    pressureCanningNotes: "Use tested tomato acidification guidance; do not treat plain tomatoes as high-acid without added acid.",
+    safetyNotes: "Tomatoes vary in acidity; use approved acidification and processing guidance.",
+    testedSourceNote,
+    beginnerFriendly: true,
+    storageGuidance: "Store sealed jars cool and dark. Refrigerate after opening.",
+    spoilageWarning: "Discard jars with gas, leaking, cloudy brine, off odors, or failed seals.",
+    equipmentNeeded: ["Boiling-water canner", "Quart jars", "New lids", "Bottled lemon juice or vinegar as specified"],
+    doNotModifyWarning: true
+  },
+  "apple-compote": {
+    processingMethod: "water_bath",
+    acidityLevel: "high_acid",
+    shelfStable: true,
+    requiresRefrigeration: false,
+    jarSize: "quart",
+    headspace: "1/2 inch",
+    baseProcessingTimeMinutes: 20,
+    altitudeAdjustmentNotes: standardWaterBathNote,
+    pressureCanningNotes: "Pressure canning is not necessary for tested high-acid fruit compote.",
+    safetyNotes: "Use sound fruit and tested syrup/processing guidance for the jar size.",
+    testedSourceNote,
+    beginnerFriendly: true,
+    storageGuidance: "Store sealed jars in a cool, dark place. Refrigerate after opening.",
+    spoilageWarning: "Discard jars with fermentation bubbles, mold, leaking, off odors, or failed seals.",
+    equipmentNeeded: ["Boiling-water canner", "Quart jars", "New lids", "Jar lifter"],
+    doNotModifyWarning: true
+  },
+  adjika: {
+    processingMethod: "water_bath",
+    acidityLevel: "acidified",
+    shelfStable: true,
+    requiresRefrigeration: false,
+    jarSize: "half-pint",
+    headspace: "1/2 inch",
+    baseProcessingTimeMinutes: 15,
+    altitudeAdjustmentNotes: standardWaterBathNote,
+    pressureCanningNotes: "Do not water-bath low-acid pepper sauces unless acidified and tested.",
+    safetyNotes: "Pepper and tomato sauces require tested acidification; do not change vegetable ratios or vinegar.",
+    testedSourceNote,
+    beginnerFriendly: false,
+    storageGuidance: "Store sealed jars cool and dark. Refrigerate after opening.",
+    spoilageWarning: "Discard jars with gas, mold, leaking, off odors, or failed seals.",
+    equipmentNeeded: ["Boiling-water canner", "Half-pint jars", "New lids", "Food mill or processor", "Gloves"],
+    doNotModifyWarning: true
+  },
+  lecho: {
+    processingMethod: "water_bath",
+    acidityLevel: "acidified",
+    shelfStable: true,
+    requiresRefrigeration: false,
+    jarSize: "pint",
+    headspace: "1/2 inch",
+    baseProcessingTimeMinutes: 20,
+    altitudeAdjustmentNotes: standardWaterBathNote,
+    pressureCanningNotes: "Lecho contains low-acid peppers; only water-bath can a tested acidified formula.",
+    safetyNotes: "Do not increase peppers, onions, oil, or reduce vinegar in shelf-stable lecho.",
+    testedSourceNote,
+    beginnerFriendly: false,
+    storageGuidance: "Store sealed jars cool and dark. Refrigerate after opening.",
+    spoilageWarning: "Discard jars with gas, leaking, mold, off odors, or failed seals.",
+    equipmentNeeded: ["Boiling-water canner", "Pint jars", "New lids", "Wide pot"],
+    doNotModifyWarning: true
+  },
+  "black-currant-varenie": {
+    processingMethod: "water_bath",
+    acidityLevel: "high_acid",
+    shelfStable: true,
+    requiresRefrigeration: false,
+    jarSize: "half-pint",
+    headspace: "1/4 inch",
+    baseProcessingTimeMinutes: 10,
+    altitudeAdjustmentNotes: standardWaterBathNote,
+    pressureCanningNotes: "Pressure canning is not used for this high-acid fruit preserve.",
+    safetyNotes: "Use tested jam processing guidance and do not reduce sugar without a tested formula.",
+    testedSourceNote,
+    beginnerFriendly: true,
+    storageGuidance: "Store sealed jars cool and dark. Refrigerate after opening.",
+    spoilageWarning: "Discard jars with mold, gas, leaking, off odors, or failed seals.",
+    equipmentNeeded: ["Boiling-water canner", "Half-pint jars", "New lids", "Jar lifter"],
+    doNotModifyWarning: true
+  },
+  "solenye-griby": {
+    processingMethod: "refrigerator",
+    acidityLevel: "low_acid",
+    shelfStable: false,
+    requiresRefrigeration: true,
+    jarSize: "pint",
+    headspace: "covered by brine",
+    baseProcessingTimeMinutes: null,
+    altitudeAdjustmentNotes: "Altitude adjustment is not used because this is not shelf-stable canning.",
+    pressureCanningNotes: "Mushrooms are low-acid; shelf-stable mushroom canning requires tested pressure-canning guidance.",
+    safetyNotes: "Use only confidently identified edible mushrooms. This refrigerator-style preserve is not shelf-stable.",
+    testedSourceNote,
+    beginnerFriendly: false,
+    storageGuidance: "Keep refrigerated and use within a short refrigerator-storage window.",
+    spoilageWarning: "Discard with mold, slime, gas, off odor, or any uncertainty about mushroom identity.",
+    equipmentNeeded: ["Clean jars", "Refrigerator space", "Fermentation weight or food-safe weight"],
+    doNotModifyWarning: true
+  },
+  khren: {
+    processingMethod: "refrigerator",
+    acidityLevel: "unknown",
+    shelfStable: false,
+    requiresRefrigeration: true,
+    jarSize: "half-pint",
+    headspace: "1/2 inch",
+    baseProcessingTimeMinutes: null,
+    altitudeAdjustmentNotes: "Altitude adjustment is not used because this is a refrigerator sauce.",
+    pressureCanningNotes: "Do not pressure can or water-bath this uncooked sauce unless using a tested process.",
+    safetyNotes: "Fresh tomato-horseradish sauce is not shelf-stable and must stay refrigerated.",
+    testedSourceNote,
+    beginnerFriendly: true,
+    storageGuidance: "Refrigerate immediately and use within several weeks.",
+    spoilageWarning: "Discard if fizzy, moldy, slimy, leaking, or off-smelling.",
+    equipmentNeeded: ["Clean jars", "Food processor", "Refrigerator space", "Gloves"],
+    doNotModifyWarning: true
+  }
+};

@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRoute } from "@react-navigation/native";
+import { BlurView } from "expo-blur";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Dimensions, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Dimensions, PanResponder, Pressable, StyleSheet, View } from "react-native";
 import { FavoritesScreen } from "../screens/FavoritesScreen";
 import { HomeScreen } from "../screens/HomeScreen";
 import { RecipeListScreen } from "../screens/RecipeListScreen";
@@ -22,27 +23,20 @@ export function SwipeTabs() {
   const initialScreen = (route.params as RootStackParamList["Tabs"])?.screen;
   const initialIndex = Math.max(0, tabs.findIndex((tab) => tab.name === initialScreen));
   const [activeIndex, setActiveIndex] = useState(initialIndex);
+  const activeIndexRef = useRef(initialIndex);
   const translateX = useRef(new Animated.Value(-initialIndex * width)).current;
-  const indicatorX = useRef(new Animated.Value(initialIndex)).current;
 
   function animateTo(index: number) {
     const nextIndex = Math.max(0, Math.min(tabs.length - 1, index));
+    activeIndexRef.current = nextIndex;
     setActiveIndex(nextIndex);
-    Animated.parallel([
-      Animated.spring(translateX, {
-        toValue: -nextIndex * width,
-        useNativeDriver: true,
-        damping: 22,
-        stiffness: 180,
-        mass: 0.9
-      }),
-      Animated.spring(indicatorX, {
-        toValue: nextIndex,
-        useNativeDriver: true,
-        damping: 20,
-        stiffness: 190
-      })
-    ]).start();
+    Animated.spring(translateX, {
+      toValue: -nextIndex * width,
+      useNativeDriver: true,
+      damping: 22,
+      stiffness: 180,
+      mass: 0.9
+    }).start();
   }
 
   useEffect(() => {
@@ -60,33 +54,30 @@ export function SwipeTabs() {
         return fromEdge && intentionalSwipe;
       },
       onPanResponderMove: (_, gesture) => {
-        const base = -activeIndex * width;
-        const canMoveRight = activeIndex > 0 || gesture.dx < 0;
-        const canMoveLeft = activeIndex < tabs.length - 1 || gesture.dx > 0;
+        const currentIndex = activeIndexRef.current;
+        const base = -currentIndex * width;
+        const canMoveRight = currentIndex > 0 || gesture.dx < 0;
+        const canMoveLeft = currentIndex < tabs.length - 1 || gesture.dx > 0;
         const resistance = canMoveRight && canMoveLeft ? 1 : 0.28;
         translateX.setValue(base + gesture.dx * resistance);
       },
       onPanResponderRelease: (_, gesture) => {
+        const currentIndex = activeIndexRef.current;
         const threshold = width * 0.18;
-        if (gesture.dx < -threshold && activeIndex < tabs.length - 1) {
-          animateTo(activeIndex + 1);
+        if (gesture.dx < -threshold && currentIndex < tabs.length - 1) {
+          animateTo(currentIndex + 1);
           return;
         }
 
-        if (gesture.dx > threshold && activeIndex > 0) {
-          animateTo(activeIndex - 1);
+        if (gesture.dx > threshold && currentIndex > 0) {
+          animateTo(currentIndex - 1);
           return;
         }
 
-        animateTo(activeIndex);
+        animateTo(currentIndex);
       }
     })
   ).current;
-
-  const indicatorTranslate = indicatorX.interpolate({
-    inputRange: tabs.map((_, index) => index),
-    outputRange: tabs.map((_, index) => index * (width / tabs.length))
-  });
 
   return (
     <View style={styles.shell} {...panResponder.panHandlers}>
@@ -104,25 +95,19 @@ export function SwipeTabs() {
           <ShoppingListScreen />
         </View>
       </Animated.View>
-      <View style={styles.tabBar}>
-        <Animated.View
-          style={[
-            styles.indicator,
-            {
-              width: width / tabs.length,
-              transform: [{ translateX: indicatorTranslate }]
-            }
-          ]}
-        />
-        {tabs.map((tab, index) => {
-          const active = index === activeIndex;
-          return (
-            <Pressable key={tab.name} accessibilityRole="button" onPress={() => animateTo(index)} style={styles.tab}>
-              <Ionicons name={tab.icon} size={27} color={active ? colors.berry : colors.muted} />
-              <Text style={[styles.tabLabel, active && styles.activeLabel]}>{tab.label}</Text>
-            </Pressable>
-          );
-        })}
+      <View style={styles.tabBarWrap}>
+        <BlurView intensity={88} tint="light" style={styles.tabBar}>
+          {tabs.map((tab, index) => {
+            const active = index === activeIndex;
+            return (
+              <Pressable key={tab.name} accessibilityRole="button" onPress={() => animateTo(index)} style={styles.tab}>
+                <View style={[styles.iconBubble, active && styles.activeIconBubble]}>
+                  <Ionicons name={tab.icon} size={26} color={colors.ink} />
+                </View>
+              </Pressable>
+            );
+          })}
+        </BlurView>
       </View>
     </View>
   );
@@ -142,36 +127,39 @@ const styles = StyleSheet.create({
     flex: 0,
     overflow: "hidden"
   },
-  tabBar: {
-    minHeight: 82,
-    paddingTop: 9,
-    paddingBottom: 18,
-    flexDirection: "row",
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-    backgroundColor: colors.cream,
-    ...elevations.level2
-  },
-  indicator: {
+  tabBarWrap: {
     position: "absolute",
-    top: 0,
-    left: 0,
-    height: 3,
-    backgroundColor: colors.berry
+    left: 28,
+    right: 28,
+    bottom: 24,
+    borderRadius: 28,
+    overflow: "hidden",
+    ...elevations.level3
+  },
+  tabBar: {
+    minHeight: 64,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    flexDirection: "row",
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.42)",
+    backgroundColor: "rgba(255,255,255,0.08)"
   },
   tab: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 48,
     alignItems: "center",
-    justifyContent: "center",
-    gap: 3
+    justifyContent: "center"
   },
-  tabLabel: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: "800"
+  iconBubble: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center"
   },
-  activeLabel: {
-    color: colors.berry
+  activeIconBubble: {
+    backgroundColor: "rgba(255,255,255,0.18)"
   }
 });

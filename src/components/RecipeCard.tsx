@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Recipe } from "../data/recipes";
-import { colors, elevations } from "../theme/theme";
+import { colors, elevations, fonts } from "../theme/theme";
 
 type Props = {
   recipe: Recipe;
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     flex: 1,
     color: colors.ink,
     fontSize: 20,
-    fontWeight: "800"
+    fontFamily: fonts.brand
   },
   description: {
     color: colors.muted,

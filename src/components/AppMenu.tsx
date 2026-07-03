@@ -6,7 +6,7 @@ import { Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native
 import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { RootStackParamList } from "../navigation/types";
-import { colors, elevations } from "../theme/theme";
+import { colors, elevations, fonts } from "../theme/theme";
 
 const menuItems = [
   { label: "Account", icon: "person-circle-outline", route: "Account" },
@@ -90,7 +90,6 @@ export function AppMenu() {
               <View style={styles.panelHeader}>
                 <View>
                   <Text style={styles.panelTitle}>Menu</Text>
-                  <Text style={styles.panelSubtitle}>Zagotovki</Text>
                 </View>
                 <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => hideMenu()} style={styles.closeButton}>
                   <Ionicons name="close" size={24} color={colors.ink} />
@@ -169,13 +168,9 @@ const styles = StyleSheet.create({
   panelTitle: {
     color: colors.ink,
     fontSize: 28,
-    fontWeight: "900"
-  },
-  panelSubtitle: {
-    color: colors.berry,
-    fontSize: 16,
-    fontWeight: "800",
-    marginTop: 2
+    lineHeight: 42,
+    paddingTop: 5,
+    fontFamily: fonts.brand
   },
   closeButton: {
     width: 48,

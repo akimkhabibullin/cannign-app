@@ -1,15 +1,16 @@
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
-import { useMemo, useState } from "react";
-import { FlatList, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { AppMenu } from "../components/AppMenu";
 import { GlassButton } from "../components/GlassButton";
 import { RecipeCard } from "../components/RecipeCard";
-import { categories, RecipeCategory, recipes } from "../data/recipes";
+import { categories, RecipeCategory } from "../data/recipes";
 import { RootStackParamList } from "../navigation/types";
 import { useAppStore } from "../store/useAppStore";
-import { colors } from "../theme/theme";
+import { useRecipeStore } from "../store/useRecipeStore";
+import { colors, fonts } from "../theme/theme";
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
@@ -19,20 +20,35 @@ export function RecipeListScreen() {
   const [category, setCategory] = useState<RecipeCategory | "All" | "Premium">("All");
   const favoriteIds = useAppStore((state) => state.favoriteIds);
   const premiumUnlocked = useAppStore((state) => state.premiumUnlocked);
+  const favoriteCategories = useAppStore((state) => state.favoriteCategories);
+  const experienceLevel = useAppStore((state) => state.experienceLevel);
+  const recipes = useRecipeStore((state) => state.recipes);
+  const loading = useRecipeStore((state) => state.loading);
+  const hasLoaded = useRecipeStore((state) => state.hasLoaded);
+  const error = useRecipeStore((state) => state.error);
+  const loadRecipes = useRecipeStore((state) => state.loadRecipes);
+
+  useEffect(() => {
+    if (!hasLoaded) {
+      void loadRecipes();
+    }
+  }, [hasLoaded, loadRecipes]);
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return recipes.filter((recipe) => {
-      const matchesCategory =
-        category === "All" || (category === "Premium" ? recipe.isPremium : recipe.category === category);
-      const matchesQuery =
-        normalized.length === 0 ||
-        recipe.title.toLowerCase().includes(normalized) ||
-        recipe.description.toLowerCase().includes(normalized) ||
-        recipe.ingredients.some((ingredient) => ingredient.name.toLowerCase().includes(normalized));
-      return matchesCategory && matchesQuery;
-    });
-  }, [category, query]);
+    return recipes
+      .filter((recipe) => {
+        const matchesCategory =
+          category === "All" || (category === "Premium" ? recipe.isPremium : recipe.category === category);
+        const matchesQuery =
+          normalized.length === 0 ||
+          recipe.title.toLowerCase().includes(normalized) ||
+          recipe.description.toLowerCase().includes(normalized) ||
+          recipe.ingredients.some((ingredient) => ingredient.name.toLowerCase().includes(normalized));
+        return matchesCategory && matchesQuery;
+      })
+      .sort((left, right) => recipeRank(right, favoriteCategories, experienceLevel) - recipeRank(left, favoriteCategories, experienceLevel));
+  }, [category, experienceLevel, favoriteCategories, query, recipes]);
 
   return (
     <View style={styles.screen}>
@@ -58,10 +74,13 @@ export function RecipeListScreen() {
           />
         ))}
       </ScrollView>
+      {loading && recipes.length === 0 ? <Text style={styles.status}>Loading recipes from Supabase...</Text> : null}
+      {error ? <Text style={styles.status}>{error}</Text> : null}
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        ListFooterComponent={<Text style={styles.footerNote}>New recipes are coming every month. Stay tuned!</Text>}
         renderItem={({ item }) => (
           <RecipeCard
             recipe={item}
@@ -106,5 +125,28 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: 18,
     paddingBottom: 120
+  },
+  footerNote: {
+    paddingTop: 8,
+    paddingBottom: 20,
+    color: colors.muted,
+    fontSize: 16,
+    lineHeight: 22,
+    fontFamily: fonts.brand,
+    textAlign: "center"
+  },
+  status: {
+    paddingHorizontal: 18,
+    paddingBottom: 10,
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: "700"
   }
 });
+
+function recipeRank(recipe: { category: string; safety?: { beginnerFriendly: boolean } }, favoriteCategories: string[], experienceLevel: string) {
+  const categoryScore = favoriteCategories.includes(recipe.category) ? 3 : 0;
+  const beginnerScore = experienceLevel === "beginner" && recipe.safety?.beginnerFriendly ? 2 : 0;
+
+  return categoryScore + beginnerScore;
+}

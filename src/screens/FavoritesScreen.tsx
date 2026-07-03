@@ -1,12 +1,13 @@
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useEffect } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { AppMenu } from "../components/AppMenu";
 import { RecipeCard } from "../components/RecipeCard";
-import { recipes } from "../data/recipes";
 import { RootStackParamList } from "../navigation/types";
 import { useAppStore } from "../store/useAppStore";
-import { colors } from "../theme/theme";
+import { useRecipeStore } from "../store/useRecipeStore";
+import { colors, fonts } from "../theme/theme";
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
@@ -14,7 +15,16 @@ export function FavoritesScreen() {
   const navigation = useNavigation<Navigation>();
   const favoriteIds = useAppStore((state) => state.favoriteIds);
   const premiumUnlocked = useAppStore((state) => state.premiumUnlocked);
+  const recipes = useRecipeStore((state) => state.recipes);
+  const hasLoaded = useRecipeStore((state) => state.hasLoaded);
+  const loadRecipes = useRecipeStore((state) => state.loadRecipes);
   const favorites = recipes.filter((recipe) => favoriteIds.includes(recipe.id));
+
+  useEffect(() => {
+    if (!hasLoaded) {
+      void loadRecipes();
+    }
+  }, [hasLoaded, loadRecipes]);
 
   if (favorites.length === 0) {
     return (
@@ -101,7 +111,7 @@ const styles = StyleSheet.create({
   title: {
     color: colors.ink,
     fontSize: 28,
-    fontWeight: "900",
+    fontFamily: fonts.brand,
     marginBottom: 8,
     flexShrink: 1
   },
