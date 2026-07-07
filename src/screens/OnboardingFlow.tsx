@@ -75,6 +75,7 @@ export function OnboardingFlow() {
   const [index, setIndex] = useState(0);
   const [usesManualPath, setUsesManualPath] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [contactMethod, setContactMethod] = useState<ContactMethod>("email");
   const [altitudeUnit, setAltitudeUnit] = useState<AltitudeUnit>("feet");
   const progress = useRef(new Animated.Value(0)).current;
@@ -90,7 +91,8 @@ export function OnboardingFlow() {
     experienceLevel: existing.experienceLevel,
     favoriteCategories: existing.favoriteCategories,
     recommendationPreferences: existing.recommendationPreferences,
-    notificationsEnabled: existing.notificationsEnabled
+    notificationsEnabled: existing.notificationsEnabled,
+    safetyAcknowledged: existing.safetyAcknowledged
   });
 
   const pages = useMemo(() => (flow === "manual" ? manualPages : personalizationPages), [flow]);
@@ -188,6 +190,8 @@ export function OnboardingFlow() {
   }
 
   async function handleContinue() {
+    setSyncError(null);
+
     if (flow === "manual" && index < manualPages.length - 1) {
       transitionTo("manual", index + 1, 1);
       return;
@@ -231,35 +235,44 @@ export function OnboardingFlow() {
 
   async function finishOnboarding() {
     setSaving(true);
+    setSyncError(null);
     const finalData = {
       ...draft,
       altitudeFeet: Math.max(0, Math.round(draft.altitudeFeet))
     };
 
     try {
-      const authId = (await getCurrentAuthId()) ?? (await ensureAnonymousSession())?.user.id;
-      if (authId) {
-        await saveUserProfile(authId, {
-          first_name: finalData.firstName,
-          last_name: finalData.lastName,
-          family_name: finalData.lastName,
-          email: finalData.email,
-          phone: finalData.phone,
-          units: finalData.units,
-          altitude_feet: finalData.altitudeFeet,
-          experience_level: finalData.experienceLevel,
-          skill_level: finalData.experienceLevel,
-          favorite_categories: finalData.favoriteCategories,
-          recommendation_preferences: finalData.recommendationPreferences,
-          notifications_enabled: finalData.notificationsEnabled,
-          onboarding_completed: true
-        });
+      const session = await ensureAnonymousSession();
+      const authId = (await getCurrentAuthId()) ?? session?.user.id;
+
+      if (!authId) {
+        throw new Error("Could not create a Supabase auth session.");
       }
+
+      await saveUserProfile(authId, {
+        first_name: finalData.firstName,
+        last_name: finalData.lastName,
+        family_name: finalData.lastName,
+        email: finalData.email,
+        phone: finalData.phone,
+        units: finalData.units,
+        altitude_feet: finalData.altitudeFeet,
+        experience_level: finalData.experienceLevel,
+        skill_level: finalData.experienceLevel,
+        favorite_categories: finalData.favoriteCategories,
+        recommendation_preferences: finalData.recommendationPreferences,
+        notifications_enabled: finalData.notificationsEnabled,
+        safety_acknowledged: finalData.safetyAcknowledged,
+        safety_acknowledged_at: finalData.safetyAcknowledged ? new Date().toISOString() : null,
+        onboarding_completed: true
+      });
+
+      saveOnboarding(finalData);
     } catch (error) {
       console.warn("Could not sync onboarding profile", error);
+      setSyncError("We could not create your account in Supabase. Check your connection and make sure the latest migrations are applied, then try again.");
     } finally {
       setSaving(false);
-      saveOnboarding(finalData);
     }
   }
 
@@ -323,6 +336,7 @@ export function OnboardingFlow() {
             disabled={saving || !canContinue(currentPage.id, draft, contactMethod)}
             onPress={handleContinue}
           />
+          {syncError ? <Text style={styles.syncError}>{syncError}</Text> : null}
         </Animated.View>
       </ScrollView>
       <BottomProgress progress={progress} />
@@ -454,9 +468,23 @@ function renderPage(
   }
 
   return (
-    <View style={styles.premiumPlaceholder}>
-      <Ionicons name="sparkles-outline" size={34} color={colors.amber} />
-      <Text style={styles.premiumText}>Premium</Text>
+    <View style={styles.buttonGroup}>
+      <View style={styles.premiumPlaceholder}>
+        <Ionicons name="sparkles-outline" size={34} color={colors.amber} />
+        <Text style={styles.premiumText}>Premium</Text>
+      </View>
+      <Pressable
+        accessibilityRole="checkbox"
+        onPress={() => setDraft((state) => ({ ...state, safetyAcknowledged: !state.safetyAcknowledged }))}
+        style={styles.acknowledgementRow}
+      >
+        <View style={[styles.checkbox, draft.safetyAcknowledged && styles.checkboxChecked]}>
+          {draft.safetyAcknowledged ? <Ionicons name="checkmark" size={17} color={colors.white} /> : null}
+        </View>
+        <Text style={styles.acknowledgementText}>
+          I understand Zagotovki is for guidance only and I should verify canning safety with trusted tested sources before preserving food.
+        </Text>
+      </Pressable>
     </View>
   );
 }
@@ -480,6 +508,10 @@ function canContinue(id: PageId, draft: OnboardingData, contactMethod: ContactMe
   if (id === "contact") {
     const value = contactMethod === "email" ? draft.email : draft.phone;
     return value.trim().length > 0;
+  }
+
+  if (id === "premium") {
+    return draft.safetyAcknowledged;
   }
 
   return true;
@@ -603,7 +635,7 @@ const styles = StyleSheet.create({
     gap: 22
   },
   questionBlock: {
-    minHeight: 132,
+    minHeight: 152,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8
@@ -640,7 +672,8 @@ const styles = StyleSheet.create({
   title: {
     color: colors.ink,
     fontSize: 31,
-    lineHeight: 36,
+    lineHeight: 52,
+    paddingTop: 10,
     fontFamily: fonts.brand,
     textAlign: "center"
   },
@@ -770,6 +803,45 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 26,
     fontWeight: "900"
+  },
+  acknowledgementRow: {
+    minHeight: 58,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.cream,
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10
+  },
+  checkbox: {
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.white
+  },
+  checkboxChecked: {
+    borderColor: colors.berry,
+    backgroundColor: colors.berry
+  },
+  acknowledgementText: {
+    flex: 1,
+    color: colors.ink,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: "800"
+  },
+  syncError: {
+    color: colors.berry,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: "800",
+    textAlign: "center"
   },
   bottomProgressWrap: {
     position: "absolute",

@@ -54,6 +54,7 @@ export function RecipeDetailScreen({ route }: Props) {
   const favorite = favoriteIds.includes(recipe.id);
   const inShoppingList = shoppingRecipeIds.includes(recipe.id);
   const safety = recipe.safety ?? recipeSafety[recipe.id];
+  const strongSafetyWarning = safety ? needsStrongSafetyWarning(safety) : false;
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -97,6 +98,15 @@ export function RecipeDetailScreen({ route }: Props) {
           <View style={styles.safetyHeader}>
             <Ionicons name="shield-checkmark-outline" size={24} color={colors.green} />
             <Text style={styles.sectionTitle}>Canning safety</Text>
+          </View>
+
+          <View style={[styles.safetyBanner, strongSafetyWarning && styles.strongSafetyBanner]}>
+            <Ionicons name={strongSafetyWarning ? "warning-outline" : "information-circle-outline"} size={21} color={strongSafetyWarning ? colors.berry : colors.green} />
+            <Text style={styles.safetyBannerText}>
+              {strongSafetyWarning
+                ? "This recipe is not marked as shelf-stable. Store as directed and do not treat it as pantry-safe unless verified with tested guidance."
+                : "Always verify canning safety with trusted tested sources before preserving."}
+            </Text>
           </View>
 
           <Text style={styles.disclaimer}>{CANNING_SAFETY_DISCLAIMER}</Text>
@@ -226,6 +236,17 @@ function getAdjustedSafetyText(safety: CanningSafety, altitudeFeet: number) {
   return "No altitude-adjusted shelf-stable processing applies to this method.";
 }
 
+function needsStrongSafetyWarning(safety: CanningSafety) {
+  return (
+    !safety.shelfStable ||
+    safety.requiresRefrigeration ||
+    safety.processingMethod === "not_shelf_stable" ||
+    safety.processingMethod === "fermentation" ||
+    safety.processingMethod === "refrigerator" ||
+    safety.acidityLevel === "unknown"
+  );
+}
+
 function AnimatedActionButton({ icon, label, onPress }: { icon: ReactNode; label: string; onPress: () => void }) {
   const scale = useRef(new Animated.Value(1)).current;
   const lift = useRef(new Animated.Value(0)).current;
@@ -348,6 +369,28 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     fontWeight: "700"
+  },
+  safetyBanner: {
+    minHeight: 54,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(47,111,82,0.28)",
+    backgroundColor: "rgba(220,232,208,0.52)",
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10
+  },
+  strongSafetyBanner: {
+    borderColor: "rgba(169,49,53,0.32)",
+    backgroundColor: "rgba(169,49,53,0.08)"
+  },
+  safetyBannerText: {
+    flex: 1,
+    color: colors.ink,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: "800"
   },
   safetyGrid: {
     flexDirection: "row",

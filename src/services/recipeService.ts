@@ -48,6 +48,8 @@ export type UserProfile = {
   experience_level?: "beginner" | "intermediate" | "advanced" | null;
   favorite_categories?: string[] | null;
   recommendation_preferences?: string[] | null;
+  safety_acknowledged?: boolean;
+  safety_acknowledged_at?: string | null;
   family_name?: string | null;
   motivation?: "stockpile" | "learn" | "nostalgia" | "casual" | "experiment" | null;
   skill_level?: "beginner" | "intermediate" | "advanced" | "experimental" | null;
@@ -134,6 +136,23 @@ export async function saveUserProfile(authId: string, data: Omit<Partial<UserPro
     .select()
     .single();
   return throwIfError(saved as UserProfile, error);
+}
+
+export async function requestAccountDeletion(authId: string, email?: string | null) {
+  const profile = (await getUserProfile(authId)) ?? (await saveUserProfile(authId, { email: email ?? null }));
+  const { data, error } = await supabase
+    .from("account_deletion_requests")
+    .insert({
+      auth_id: authId,
+      user_id: profile?.id ?? null,
+      email: email ?? profile?.email ?? null,
+      status: "requested",
+      notes: "User requested account deletion from the Account page."
+    })
+    .select()
+    .single();
+
+  return throwIfError(data, error);
 }
 
 export async function getFavorites(userId: string) {

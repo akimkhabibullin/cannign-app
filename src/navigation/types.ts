@@ -5,8 +5,11 @@ export type RootStackParamList = {
   RecipeDetail: { recipeId: string };
   Account: undefined;
   Premium: undefined;
-  Settings: undefined;
-  Help: undefined;
+  About: undefined;
+  FoodSafetyDisclaimer: undefined;
+  TermsOfService: undefined;
+  PrivacyPolicy: undefined;
+  ContactSupport: undefined;
 };
 
 export type TabParamList = {

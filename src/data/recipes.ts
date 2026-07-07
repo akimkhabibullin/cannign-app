@@ -405,7 +405,7 @@ export const recipeSafety: Record<string, CanningSafety> = {
     baseProcessingTimeMinutes: 15,
     altitudeAdjustmentNotes: standardWaterBathNote,
     pressureCanningNotes: "Use tested tomato acidification guidance; do not treat plain tomatoes as high-acid without added acid.",
-    safetyNotes: "Tomatoes vary in acidity; use approved acidification and processing guidance.",
+    safetyNotes: "Tomatoes vary in acidity; use tested acidification and processing guidance.",
     testedSourceNote,
     beginnerFriendly: true,
     storageGuidance: "Store sealed jars cool and dark. Refrigerate after opening.",

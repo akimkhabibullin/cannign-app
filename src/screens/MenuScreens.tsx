@@ -1,9 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useRef, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { getCurrentAuthId, saveUserProfile } from "../services/recipeService";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import Constants from "expo-constants";
+import { SUPPORT_EMAIL } from "../config/support";
+import { RootStackParamList } from "../navigation/types";
+import { getCurrentAuthId, requestAccountDeletion, saveUserProfile } from "../services/recipeService";
 import { OnboardingData, useAppStore } from "../store/useAppStore";
 import { colors, elevations, fonts } from "../theme/theme";
+
+type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
 type EditableField = keyof Pick<
   OnboardingData,
@@ -45,6 +52,7 @@ const recipeStyles = [
 ];
 
 export function AccountScreen() {
+  const navigation = useNavigation<Navigation>();
   const firstName = useAppStore((state) => state.firstName);
   const lastName = useAppStore((state) => state.lastName);
   const email = useAppStore((state) => state.email);
@@ -56,11 +64,13 @@ export function AccountScreen() {
   const recommendationPreferences = useAppStore((state) => state.recommendationPreferences);
   const notificationsEnabled = useAppStore((state) => state.notificationsEnabled);
   const updateAccountProfile = useAppStore((state) => state.updateAccountProfile);
+  const redoOnboarding = useAppStore((state) => state.redoOnboarding);
   const [editing, setEditing] = useState<EditableField | null>(null);
   const [draftValue, setDraftValue] = useState("");
   const [draftList, setDraftList] = useState<string[]>([]);
   const [savingField, setSavingField] = useState<EditableField | null>(null);
   const [savedField, setSavedField] = useState<EditableField | null>(null);
+  const [deleteRequestState, setDeleteRequestState] = useState<"idle" | "saving" | "sent" | "error">("idle");
   const checkScale = useRef(new Animated.Value(0)).current;
   const name = [firstName, lastName].filter(Boolean).join(" ") || "User";
   const initials = getInitials(firstName, lastName);
@@ -112,6 +122,36 @@ export function AccountScreen() {
 
   function saveList(field: Extract<EditableField, "favoriteCategories" | "recommendationPreferences">) {
     void saveField(field, { [field]: draftList } as Partial<OnboardingData>);
+  }
+
+  async function handleRedoOnboarding() {
+    try {
+      const authId = await getCurrentAuthId();
+      if (authId) {
+        await saveUserProfile(authId, { onboarding_completed: false });
+      }
+    } catch (error) {
+      console.warn("Could not sync onboarding reset", error);
+    } finally {
+      redoOnboarding();
+    }
+  }
+
+  async function handleDeleteAccountRequest() {
+    setDeleteRequestState("saving");
+
+    try {
+      const authId = await getCurrentAuthId();
+      if (!authId) {
+        throw new Error("No signed-in user.");
+      }
+
+      await requestAccountDeletion(authId, email);
+      setDeleteRequestState("sent");
+    } catch (error) {
+      console.warn("Could not request account deletion", error);
+      setDeleteRequestState("error");
+    }
   }
 
   return (
@@ -283,6 +323,48 @@ export function AccountScreen() {
           onToggle={(value) => setDraftList((items) => toggleValue(items, value))}
         />
       </View>
+
+      <Pressable accessibilityRole="button" onPress={handleRedoOnboarding} style={styles.resetButton}>
+        <Ionicons name="refresh-outline" size={21} color={colors.berry} />
+        <Text style={styles.resetButtonText}>Redo Onboarding</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("ContactSupport")} style={styles.plainActionButton}>
+        <Ionicons name="mail-outline" size={21} color={colors.ink} />
+        <Text style={styles.plainActionText}>Contact Support</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("PrivacyPolicy")} style={styles.plainActionButton}>
+        <Ionicons name="shield-checkmark-outline" size={21} color={colors.ink} />
+        <Text style={styles.plainActionText}>Privacy Policy</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("TermsOfService")} style={styles.plainActionButton}>
+        <Ionicons name="document-text-outline" size={21} color={colors.ink} />
+        <Text style={styles.plainActionText}>Terms of Service</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" style={styles.plainActionButton}>
+        <Ionicons name="download-outline" size={21} color={colors.ink} />
+        <Text style={styles.plainActionText}>Contact support to export data</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        disabled={deleteRequestState === "saving" || deleteRequestState === "sent"}
+        onPress={handleDeleteAccountRequest}
+        style={[styles.dangerButton, deleteRequestState === "sent" && styles.deleteRequestedButton]}
+      >
+        <Ionicons
+          name={deleteRequestState === "sent" ? "checkmark-circle-outline" : "trash-outline"}
+          size={21}
+          color={deleteRequestState === "sent" ? colors.green : colors.berry}
+        />
+        <Text style={[styles.dangerButtonText, deleteRequestState === "sent" && styles.deleteRequestedText]}>
+          {deleteRequestState === "saving"
+            ? "Sending request..."
+            : deleteRequestState === "sent"
+              ? "Deletion request sent"
+              : deleteRequestState === "error"
+                ? "Try delete account request again"
+                : "Delete Account"}
+        </Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -299,74 +381,121 @@ export function PremiumScreen() {
   );
 }
 
-export function HelpScreen() {
+export function AboutScreen() {
+  const navigation = useNavigation<Navigation>();
+  const appVersion = Constants.expoConfig?.version ?? "0.1.0";
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.panel}>
-        <Ionicons name="help-circle-outline" size={34} color={colors.green} />
-        <Text style={styles.title}>Help</Text>
-        <Text style={styles.subtitle}>Basic support, preserving safety notes, and app questions will go here.</Text>
+      <View style={styles.aboutIntro}>
+        <Text style={styles.title}>About Zagotovki</Text>
+        <Text style={styles.aboutText}>
+          Zagotovki helps preserve traditional Eastern European recipes while making home canning safer, easier, and more organized.
+        </Text>
+      </View>
+
+      <View style={styles.section}>
+        <AboutRow icon="phone-portrait-outline" label="App Version" value={appVersion} />
+        <AboutAction icon="warning-outline" label="Food Safety Disclaimer" onPress={() => navigation.navigate("FoodSafetyDisclaimer")} />
+        <AboutAction icon="mail-outline" label="Contact Support" onPress={() => navigation.navigate("ContactSupport")} />
+        <AboutAction icon="shield-checkmark-outline" label="Privacy Policy" onPress={() => navigation.navigate("PrivacyPolicy")} />
+        <AboutAction icon="document-text-outline" label="Terms of Service" onPress={() => navigation.navigate("TermsOfService")} />
+        <AboutAction icon="star-outline" label="Rate Zagotovki" />
+      </View>
+
+      <Text style={styles.footerText}>Made with ❤️ for home preservers.</Text>
+    </ScrollView>
+  );
+}
+
+export function FoodSafetyDisclaimerScreen() {
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.legalSection}>
+        <LegalInlineSection
+          title="Guidance Only"
+          body="Zagotovki is provided for recipe organization, meal planning, shopping list preparation, and general educational guidance. The app is not a substitute for tested canning instructions, professional food safety advice, university extension guidance, or official preservation resources. Zagotovki does not guarantee that any recipe, processing method, ingredient ratio, jar size, processing time, pressure level, altitude adjustment, or storage instruction is safe for shelf-stable preservation."
+        />
+        <LegalInlineSection
+          title="Verify Before Preserving"
+          body="Before canning, preserving, fermenting, or storing any food, users should verify the recipe and process with trusted, tested canning authorities, such as university extension programs, official food preservation agencies, or reputable tested canning publications. Safe home canning depends on acidity, pH, ingredient ratios, jar size, headspace, processing method, processing time, altitude, pressure level, equipment condition, lid quality, storage conditions, and current food safety guidance."
+        />
+        <LegalInlineSection
+          title="Do Not Modify Safety Factors"
+          body="Do not modify vinegar, lemon juice, citric acid, salt, sugar, water ratio, produce quantity, processing method, processing time, pressure level, jar size, or headspace unless the change is supported by tested canning guidance. Small recipe changes can affect acidity, heat penetration, seal formation, and food safety."
+        />
+        <LegalInlineSection
+          title="Processing Method Warning"
+          body="Water bath canning is only appropriate for high-acid or properly acidified foods. Low-acid foods require pressure canning with tested instructions. Recipes marked as refrigerator, fermentation, freezer, not shelf-stable, or unknown acidity should not be treated as pantry-stable canned goods."
+        />
+        <LegalInlineSection
+          title="Spoilage Warning"
+          body="Discard preserved food if the jar is leaking, bulging, cracked, spurting liquid or foam, moldy, discolored, has an unusual odor, has a broken seal, or appears abnormal in any way. When in doubt, throw it out."
+        />
+        <LegalInlineSection
+          title="User Responsibility"
+          body="Users are solely responsible for verifying recipe safety, using proper equipment, following current tested guidance, and deciding whether preserved food is safe to prepare, store, gift, sell, or consume."
+        />
       </View>
     </ScrollView>
   );
 }
 
-export function SettingsScreen() {
-  const [largeText, setLargeText] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
-  const [offline, setOffline] = useState(true);
-  const [haptics, setHaptics] = useState(true);
-  const redoOnboarding = useAppStore((state) => state.redoOnboarding);
-
-  async function handleRedoOnboarding() {
-    try {
-      const authId = await getCurrentAuthId();
-      if (authId) {
-        await saveUserProfile(authId, { onboarding_completed: false });
-      }
-    } catch (error) {
-      console.warn("Could not sync onboarding reset", error);
-    } finally {
-      redoOnboarding();
-    }
-  }
-
+export function TermsOfServiceScreen() {
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.panel}>
-        <Text style={styles.title}>Settings</Text>
-        <SettingRow label="Larger text" value={largeText} onValueChange={setLargeText} />
-        <SettingRow label="Dark mode" value={darkMode} onValueChange={setDarkMode} />
-        <SettingRow label="Offline recipes" value={offline} onValueChange={setOffline} />
-        <SettingRow label="Haptic taps" value={haptics} onValueChange={setHaptics} />
-        <Pressable accessibilityRole="button" onPress={handleRedoOnboarding} style={styles.resetButton}>
-          <Ionicons name="refresh-outline" size={21} color={colors.berry} />
-          <Text style={styles.resetButtonText}>Redo Onboarding</Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+    <SingleCardLegalPage
+      sections={[
+        { title: "Acceptance of Terms", body: "By using Zagotovki, you agree to these terms." },
+        { title: "Educational and Organizational Use", body: "Zagotovki is provided for recipe organization, education, planning, favorites, shopping lists, and related personal app features." },
+        { title: "No Guarantee of Food Safety", body: "Zagotovki does not guarantee that any recipe, process, ingredient ratio, storage instruction, or preservation method is safe for preserving food." },
+        { title: "User Responsibility", body: "Use of the app is at your own risk. You are responsible for verifying recipes, equipment, processing methods, altitude guidance, pressure levels, storage conditions, and current food safety guidance before preparing, preserving, storing, gifting, selling, or consuming food." },
+        { title: "No Professional Advice", body: "The app does not provide medical, legal, emergency, professional, or credentialed food safety advice." },
+        { title: "Limitation of Liability", body: "To the fullest extent permitted by law, Zagotovki and its developer are not liable for illness, injury, spoilage, property damage, financial loss, data loss, or damages caused by use of the app, reliance on recipes, recipe modifications, preservation errors, storage conditions, or third-party information." },
+        { title: "Content Accuracy", body: "We try to present useful information, but app content may be incomplete, outdated, inaccurate, or unsuitable for your circumstances. Always verify food preservation instructions with trusted tested sources." },
+        { title: "Premium Content / In-App Purchases", body: "Some recipes or features may be marked premium. Premium locks and purchase handling must be reviewed in the app before buying. Do not assume premium content is safer than free content." },
+        { title: "Account Deletion", body: "Users can request account deletion and data removal by contacting support." },
+        { title: "Intellectual Property", body: "The app design, text, and branding belong to Zagotovki unless otherwise noted." },
+        { title: "Changes to Terms", body: "These terms may be updated as the app evolves." },
+        { title: "Contact", body: `Questions can be sent through Contact Support or ${SUPPORT_EMAIL}.` }
+      ]}
+    />
   );
 }
 
-function SettingRow({
-  label,
-  value,
-  onValueChange
-}: {
-  label: string;
-  value: boolean;
-  onValueChange: (value: boolean) => void;
-}) {
+export function PrivacyPolicyScreen() {
   return (
-    <View style={styles.settingRow}>
-      <Text style={styles.settingText}>{label}</Text>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ false: "#D8C7B3", true: "#9DC6AA" }}
-        thumbColor={value ? colors.green : colors.white}
-      />
-    </View>
+    <SingleCardLegalPage
+      sections={[
+        {
+          title: "Data Collected",
+          body:
+            "Zagotovki may collect name, email if provided, optional phone number if provided, preferences, altitude, unit preference, experience level, favorites, shopping list, premium status, anonymous user ID, and app settings."
+        },
+        { title: "How Data Is Used", body: "Data is used to operate the app, personalize recommendations, save favorites, maintain the shopping list, apply altitude and unit preferences, manage your account, provide support, and improve the app." },
+        { title: "Data Storage", body: "App data may be stored locally on your device and in Supabase cloud storage." },
+        { title: "Sign-In Methods", body: "The app may support anonymous guest mode, Sign in with Apple, and manually entered profile information." },
+        { title: "Third-Party Services", body: "Zagotovki may use Supabase, Apple authentication, Apple in-app purchases if premium purchases are enabled, and notification services if notifications are enabled." },
+        { title: "No Selling Personal Data", body: "Zagotovki does not sell personal data." },
+        { title: "Deletion Requests", body: "Users can request deletion of their account data through Contact Support." },
+        { title: "Children", body: "Zagotovki is not intended for children under 13." },
+        { title: "Contact", body: `For privacy questions, contact ${SUPPORT_EMAIL}.` }
+      ]}
+    />
+  );
+}
+
+export function ContactSupportScreen() {
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.aboutIntro}>
+        <Text style={styles.title}>Contact Support</Text>
+        <Text style={styles.aboutText}>Need help with Zagotovki? Contact support by email.</Text>
+      </View>
+      <Pressable accessibilityRole="button" style={styles.supportButton}>
+        <Ionicons name="mail-outline" size={21} color={colors.white} />
+        <Text style={styles.supportButtonText}>{SUPPORT_EMAIL}</Text>
+      </Pressable>
+    </ScrollView>
   );
 }
 
@@ -419,6 +548,85 @@ function EditableInfoRow({
         <Text numberOfLines={1} style={styles.infoValue}>{value}</Text>
       )}
       <EditControl editing={isEditing} saving={saving} saved={saved} checkScale={checkScale} onEdit={onEdit} onSave={onSave} />
+    </View>
+  );
+}
+
+function AboutRow({
+  icon,
+  label,
+  value
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+}) {
+  return (
+    <View style={styles.aboutRow}>
+      <View style={styles.infoIcon}>
+        <Ionicons name={icon} size={19} color={colors.berry} />
+      </View>
+      <Text style={styles.aboutLabel}>{label}</Text>
+      <Text style={styles.aboutValue}>{value}</Text>
+    </View>
+  );
+}
+
+function AboutAction({
+  icon,
+  label,
+  onPress
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress?: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.aboutRow}>
+      <View style={styles.infoIcon}>
+        <Ionicons name={icon} size={19} color={colors.berry} />
+      </View>
+      <Text style={styles.aboutLabel}>{label}</Text>
+      <Ionicons name="chevron-forward" size={19} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+function LegalPage({ title, sections }: { title: string; sections: Array<{ title: string; body: string }> }) {
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.aboutIntro}>
+        <Text style={styles.title}>{title}</Text>
+      </View>
+      <View style={styles.legalStack}>
+        {sections.map((section) => (
+          <View key={section.title} style={styles.legalSection}>
+            <Text style={styles.legalTitle}>{section.title}</Text>
+            <Text style={styles.legalBody}>{section.body}</Text>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function SingleCardLegalPage({ sections }: { sections: Array<{ title: string; body: string }> }) {
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.legalSection}>
+        {sections.map((section) => (
+          <LegalInlineSection key={section.title} title={section.title} body={section.body} />
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function LegalInlineSection({ title, body }: { title: string; body: string }) {
+  return (
+    <View style={styles.legalInlineSection}>
+      <Text style={styles.legalTitle}>{title}</Text>
+      <Text style={styles.legalBody}>{body}</Text>
     </View>
   );
 }
@@ -671,6 +879,43 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: 3
   },
+  aboutIntro: {
+    gap: 14,
+    paddingHorizontal: 2,
+    paddingBottom: 18
+  },
+  aboutText: {
+    color: colors.muted,
+    fontSize: 18,
+    lineHeight: 27
+  },
+  legalStack: {
+    gap: 12
+  },
+  legalSection: {
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+    padding: 16,
+    gap: 8,
+    ...elevations.level1
+  },
+  legalTitle: {
+    color: colors.ink,
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: "900"
+  },
+  legalInlineSection: {
+    gap: 6,
+    marginBottom: 16
+  },
+  legalBody: {
+    color: colors.muted,
+    fontSize: 16,
+    lineHeight: 24
+  },
   section: {
     borderRadius: 8,
     borderWidth: 1,
@@ -727,6 +972,25 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "900",
     textAlign: "right"
+  },
+  aboutRow: {
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.line
+  },
+  aboutLabel: {
+    flex: 1,
+    color: colors.ink,
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  aboutValue: {
+    color: colors.muted,
+    fontSize: 16,
+    fontWeight: "800"
   },
   inlineInput: {
     flex: 1,
@@ -844,20 +1108,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     textAlign: "center"
   },
-  settingRow: {
-    minHeight: 58,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 16,
-    borderTopWidth: 1,
-    borderTopColor: colors.line
-  },
-  settingText: {
-    color: colors.ink,
-    fontSize: 18,
-    fontWeight: "800"
-  },
   resetButton: {
     minHeight: 54,
     borderRadius: 8,
@@ -873,5 +1123,65 @@ const styles = StyleSheet.create({
     color: colors.berry,
     fontSize: 17,
     fontWeight: "900"
+  },
+  plainActionButton: {
+    minHeight: 54,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.white
+  },
+  plainActionText: {
+    color: colors.ink,
+    fontSize: 17,
+    fontWeight: "900"
+  },
+  dangerButton: {
+    minHeight: 54,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(169,49,53,0.34)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "rgba(169,49,53,0.08)"
+  },
+  deleteRequestedButton: {
+    borderColor: "rgba(47,111,82,0.34)",
+    backgroundColor: "rgba(47,111,82,0.08)"
+  },
+  dangerButtonText: {
+    color: colors.berry,
+    fontSize: 17,
+    fontWeight: "900"
+  },
+  deleteRequestedText: {
+    color: colors.green
+  },
+  supportButton: {
+    minHeight: 54,
+    borderRadius: 8,
+    backgroundColor: colors.berry,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8
+  },
+  supportButtonText: {
+    color: colors.white,
+    fontSize: 17,
+    fontWeight: "900"
+  },
+  footerText: {
+    color: colors.muted,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: "center",
+    marginTop: 28
   }
 });

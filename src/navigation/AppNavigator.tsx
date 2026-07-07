@@ -1,6 +1,14 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Platform } from "react-native";
-import { AccountScreen, HelpScreen, PremiumScreen, SettingsScreen } from "../screens/MenuScreens";
+import {
+  AboutScreen,
+  AccountScreen,
+  ContactSupportScreen,
+  FoodSafetyDisclaimerScreen,
+  PremiumScreen,
+  PrivacyPolicyScreen,
+  TermsOfServiceScreen
+} from "../screens/MenuScreens";
 import { RecipeDetailScreen } from "../screens/RecipeDetailScreen";
 import { SwipeTabs } from "./SwipeTabs";
 import { colors } from "../theme/theme";
@@ -23,8 +31,11 @@ export function AppNavigator() {
       <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} options={{ title: "Recipe" }} />
       <Stack.Screen name="Account" component={AccountScreen} options={{ title: "Account" }} />
       <Stack.Screen name="Premium" component={PremiumScreen} options={{ title: "Premium" }} />
-      <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "Settings" }} />
-      <Stack.Screen name="Help" component={HelpScreen} options={{ title: "Help" }} />
+      <Stack.Screen name="About" component={AboutScreen} options={{ title: "About Zagotovki" }} />
+      <Stack.Screen name="FoodSafetyDisclaimer" component={FoodSafetyDisclaimerScreen} options={{ title: "Food Safety" }} />
+      <Stack.Screen name="TermsOfService" component={TermsOfServiceScreen} options={{ title: "Terms" }} />
+      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ title: "Privacy" }} />
+      <Stack.Screen name="ContactSupport" component={ContactSupportScreen} options={{ title: "Support" }} />
     </Stack.Navigator>
   );
 }

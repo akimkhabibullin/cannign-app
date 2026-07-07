@@ -11,8 +11,11 @@ import { colors, elevations, fonts } from "../theme/theme";
 const menuItems = [
   { label: "Account", icon: "person-circle-outline", route: "Account" },
   { label: "Premium", icon: "sparkles-outline", route: "Premium" },
-  { label: "Settings", icon: "settings-outline", route: "Settings" },
-  { label: "Help", icon: "help-circle-outline", route: "Help" }
+  { label: "About Zagotovki", icon: "information-circle-outline", route: "About" },
+  { label: "Food Safety", icon: "warning-outline", route: "FoodSafetyDisclaimer" },
+  { label: "Privacy Policy", icon: "shield-checkmark-outline", route: "PrivacyPolicy" },
+  { label: "Terms of Service", icon: "document-text-outline", route: "TermsOfService" },
+  { label: "Contact Support", icon: "mail-outline", route: "ContactSupport" }
 ] as const;
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
@@ -77,7 +80,7 @@ export function AppMenu() {
     <>
       <Animated.View style={{ transform: [{ scale: iconScale }] }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Open menu" onPress={showMenu} style={styles.button}>
-          <Ionicons name="menu" size={26} color={colors.ink} />
+          <Ionicons name="person" size={25} color={colors.berry} />
         </Pressable>
       </Animated.View>
       <Modal transparent visible={visible} animationType="none" onRequestClose={() => hideMenu()}>
@@ -121,10 +124,10 @@ const styles = StyleSheet.create({
   button: {
     width: 52,
     height: 52,
-    borderRadius: 18,
+    borderRadius: 26,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.94)",
+    backgroundColor: colors.paper,
     borderWidth: 1,
     borderColor: colors.line,
     ...elevations.level2

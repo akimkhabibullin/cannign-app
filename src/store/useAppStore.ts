@@ -14,6 +14,7 @@ type AppState = {
   favoriteCategories: string[];
   recommendationPreferences: string[];
   notificationsEnabled: boolean;
+  safetyAcknowledged: boolean;
   favoriteIds: string[];
   shoppingRecipeIds: string[];
   metric: boolean;
@@ -42,6 +43,7 @@ export type OnboardingData = {
   favoriteCategories: string[];
   recommendationPreferences: string[];
   notificationsEnabled: boolean;
+  safetyAcknowledged: boolean;
 };
 
 export const useAppStore = create<AppState>()(
@@ -58,6 +60,7 @@ export const useAppStore = create<AppState>()(
       favoriteCategories: [],
       recommendationPreferences: [],
       notificationsEnabled: false,
+      safetyAcknowledged: false,
       favoriteIds: [],
       shoppingRecipeIds: [],
       metric: true,
@@ -94,7 +97,8 @@ export const useAppStore = create<AppState>()(
           experienceLevel: data.experienceLevel,
           favoriteCategories: data.favoriteCategories,
           recommendationPreferences: data.recommendationPreferences,
-          notificationsEnabled: data.notificationsEnabled
+          notificationsEnabled: data.notificationsEnabled,
+          safetyAcknowledged: data.safetyAcknowledged
         }),
       updateAccountProfile: (data) =>
         set((state) => ({
@@ -109,7 +113,8 @@ export const useAppStore = create<AppState>()(
           experienceLevel: data.experienceLevel ?? state.experienceLevel,
           favoriteCategories: data.favoriteCategories ?? state.favoriteCategories,
           recommendationPreferences: data.recommendationPreferences ?? state.recommendationPreferences,
-          notificationsEnabled: data.notificationsEnabled ?? state.notificationsEnabled
+          notificationsEnabled: data.notificationsEnabled ?? state.notificationsEnabled,
+          safetyAcknowledged: data.safetyAcknowledged ?? state.safetyAcknowledged
         })),
       redoOnboarding: () => set({ onboardingCompleted: false }),
       setHasHydrated: (hasHydrated) => set({ hasHydrated }),
