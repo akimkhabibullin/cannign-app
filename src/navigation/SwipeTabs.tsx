@@ -20,7 +20,8 @@ const tabs: Array<{ name: TabName; label: string; icon: keyof typeof Ionicons.gl
 export function SwipeTabs() {
   const route = useRoute();
   const width = Dimensions.get("window").width;
-  const initialScreen = (route.params as RootStackParamList["Tabs"])?.screen;
+  const routeParams = route.params as RootStackParamList["Tabs"];
+  const initialScreen = routeParams?.screen;
   const initialIndex = Math.max(0, tabs.findIndex((tab) => tab.name === initialScreen));
   const [activeIndex, setActiveIndex] = useState(initialIndex);
   const activeIndexRef = useRef(initialIndex);
@@ -44,7 +45,7 @@ export function SwipeTabs() {
       animateTo(initialIndex);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialScreen, initialIndex]);
+  }, [initialScreen, initialIndex, routeParams?.requestKey]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -86,7 +87,7 @@ export function SwipeTabs() {
           <HomeScreen />
         </View>
         <View style={[styles.page, { width }]}>
-          <RecipeListScreen />
+          <RecipeListScreen initialQuery={routeParams?.recipeQuery} requestKey={routeParams?.requestKey} />
         </View>
         <View style={[styles.page, { width }]}>
           <FavoritesScreen />

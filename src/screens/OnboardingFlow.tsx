@@ -184,9 +184,50 @@ export function OnboardingFlow() {
   }
 
   async function handleGuest() {
-    await ensureAnonymousSession();
-    setUsesManualPath(false);
-    transitionTo("personalize", 0, 1, false);
+    const guestData: OnboardingData = {
+      ...draft,
+      firstName: draft.firstName.trim() || "Guest",
+      lastName: draft.lastName.trim(),
+      email: draft.email.trim(),
+      phone: draft.phone.trim(),
+      altitudeFeet: Math.max(0, Math.round(draft.altitudeFeet)),
+      safetyAcknowledged: draft.safetyAcknowledged,
+      isGuest: true
+    };
+
+    saveOnboarding(guestData);
+    void syncGuestProfile(guestData);
+  }
+
+  async function syncGuestProfile(guestData: OnboardingData) {
+    try {
+      const session = await ensureAnonymousSession();
+      const authId = (await getCurrentAuthId()) ?? session?.user.id;
+
+      if (!authId) {
+        return;
+      }
+
+      await saveUserProfile(authId, {
+        first_name: guestData.firstName,
+        last_name: guestData.lastName,
+        family_name: guestData.lastName,
+        email: guestData.email,
+        phone: guestData.phone,
+        units: guestData.units,
+        altitude_feet: guestData.altitudeFeet,
+        experience_level: guestData.experienceLevel,
+        skill_level: guestData.experienceLevel,
+        favorite_categories: guestData.favoriteCategories,
+        recommendation_preferences: guestData.recommendationPreferences,
+        notifications_enabled: guestData.notificationsEnabled,
+        safety_acknowledged: guestData.safetyAcknowledged,
+        safety_acknowledged_at: guestData.safetyAcknowledged ? new Date().toISOString() : null,
+        onboarding_completed: true
+      });
+    } catch (error) {
+      console.warn("Could not sync guest profile", error);
+    }
   }
 
   async function handleContinue() {

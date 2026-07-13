@@ -3,7 +3,9 @@ import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import * as AppleAuthentication from "expo-apple-authentication";
 import Constants from "expo-constants";
+import { supabase } from "../../supabase";
 import { SUPPORT_EMAIL } from "../config/support";
 import { RootStackParamList } from "../navigation/types";
 import { getCurrentAuthId, requestAccountDeletion, saveUserProfile } from "../services/recipeService";
@@ -63,6 +65,8 @@ export function AccountScreen() {
   const favoriteCategories = useAppStore((state) => state.favoriteCategories);
   const recommendationPreferences = useAppStore((state) => state.recommendationPreferences);
   const notificationsEnabled = useAppStore((state) => state.notificationsEnabled);
+  const premiumUnlocked = useAppStore((state) => state.premiumUnlocked);
+  const isGuest = useAppStore((state) => state.isGuest);
   const updateAccountProfile = useAppStore((state) => state.updateAccountProfile);
   const redoOnboarding = useAppStore((state) => state.redoOnboarding);
   const [editing, setEditing] = useState<EditableField | null>(null);
@@ -154,6 +158,75 @@ export function AccountScreen() {
     }
   }
 
+  async function handleAppleAccountSignIn() {
+    try {
+      const available = await AppleAuthentication.isAvailableAsync();
+      if (!available) {
+        handleRedoOnboarding();
+        return;
+      }
+
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL
+        ]
+      });
+
+      if (credential.identityToken) {
+        const { error } = await supabase.auth.signInWithIdToken({ provider: "apple", token: credential.identityToken });
+        if (error) {
+          console.warn("Apple account sign-in failed", error);
+        }
+      }
+
+      const updatedProfile: Partial<OnboardingData> = {
+        firstName: credential.fullName?.givenName ?? (firstName === "Guest" ? "" : firstName),
+        lastName: credential.fullName?.familyName ?? lastName,
+        email: credential.email ?? email,
+        isGuest: false
+      };
+
+      updateAccountProfile(updatedProfile);
+
+      const authId = await getCurrentAuthId();
+      if (authId) {
+        await saveUserProfile(authId, {
+          first_name: updatedProfile.firstName,
+          last_name: updatedProfile.lastName,
+          family_name: updatedProfile.lastName,
+          email: updatedProfile.email,
+          onboarding_completed: true
+        });
+      }
+    } catch (error) {
+      console.warn("Could not complete Apple account sign-in", error);
+    }
+  }
+
+  if (isGuest) {
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.guestAccountPanel}>
+          <View style={styles.guestAccountIcon}>
+            <Ionicons name="person" size={34} color={colors.berry} />
+          </View>
+          <Text style={styles.guestAccountTitle}>Create an account with us</Text>
+          <Text style={styles.guestAccountSubtitle}>
+            Save your profile, preferences, favorites, and shopping list across devices.
+          </Text>
+          <Pressable accessibilityRole="button" onPress={handleRedoOnboarding} style={styles.guestPrimaryButton}>
+            <Text style={styles.guestPrimaryText}>Create an account with us!</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={handleAppleAccountSignIn} style={styles.guestAppleButton}>
+            <Ionicons name="logo-apple" size={21} color={colors.white} />
+            <Text style={styles.guestAppleText}>Login with Apple</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.profileHeader}>
@@ -165,6 +238,19 @@ export function AccountScreen() {
           <Text numberOfLines={1} style={styles.profileSubtext}>{email || phone || "Guest profile"}</Text>
         </View>
       </View>
+
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Premium")} style={styles.premiumSnippet}>
+        <View style={styles.premiumIcon}>
+          <Ionicons name={premiumUnlocked ? "sparkles" : "lock-closed"} size={20} color={colors.amber} />
+        </View>
+        <View style={styles.premiumSnippetText}>
+          <Text style={styles.premiumSnippetTitle}>{premiumUnlocked ? "Premium active" : "Zagotovki Premium"}</Text>
+          <Text style={styles.premiumSnippetSubtitle}>
+            {premiumUnlocked ? "Premium recipes are unlocked." : "Unlock special preserves and seasonal recipe collections."}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+      </Pressable>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Account</Text>
@@ -328,18 +414,16 @@ export function AccountScreen() {
         <Ionicons name="refresh-outline" size={21} color={colors.berry} />
         <Text style={styles.resetButtonText}>Redo Onboarding</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("ContactSupport")} style={styles.plainActionButton}>
-        <Ionicons name="mail-outline" size={21} color={colors.ink} />
-        <Text style={styles.plainActionText}>Contact Support</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("PrivacyPolicy")} style={styles.plainActionButton}>
-        <Ionicons name="shield-checkmark-outline" size={21} color={colors.ink} />
-        <Text style={styles.plainActionText}>Privacy Policy</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("TermsOfService")} style={styles.plainActionButton}>
-        <Ionicons name="document-text-outline" size={21} color={colors.ink} />
-        <Text style={styles.plainActionText}>Terms of Service</Text>
-      </Pressable>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Zagotovki</Text>
+        <AccountLink icon="information-circle-outline" label="About Zagotovki" onPress={() => navigation.navigate("About")} />
+        <AccountLink icon="warning-outline" label="Food Safety" onPress={() => navigation.navigate("FoodSafetyDisclaimer")} />
+        <AccountLink icon="shield-checkmark-outline" label="Privacy Policy" onPress={() => navigation.navigate("PrivacyPolicy")} />
+        <AccountLink icon="document-text-outline" label="Terms of Service" onPress={() => navigation.navigate("TermsOfService")} />
+        <AccountLink icon="mail-outline" label="Contact Support" onPress={() => navigation.navigate("ContactSupport")} />
+      </View>
+
       <Pressable accessibilityRole="button" style={styles.plainActionButton}>
         <Ionicons name="download-outline" size={21} color={colors.ink} />
         <Text style={styles.plainActionText}>Contact support to export data</Text>
@@ -588,6 +672,24 @@ function AboutAction({
       </View>
       <Text style={styles.aboutLabel}>{label}</Text>
       <Ionicons name="chevron-forward" size={19} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+function AccountLink({
+  icon,
+  label,
+  onPress
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.accountLinkRow}>
+      <Ionicons name={icon} size={18} color={colors.berry} />
+      <Text style={styles.accountLinkText}>{label}</Text>
+      <Ionicons name="chevron-forward" size={17} color={colors.muted} />
     </Pressable>
   );
 }
@@ -879,6 +981,44 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: 3
   },
+  premiumSnippet: {
+    minHeight: 82,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(216,154,43,0.46)",
+    backgroundColor: "#FFF0D1",
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    ...elevations.level1
+  },
+  premiumIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: "rgba(216,154,43,0.32)"
+  },
+  premiumSnippetText: {
+    flex: 1,
+    minWidth: 0
+  },
+  premiumSnippetTitle: {
+    color: colors.ink,
+    fontSize: 17,
+    fontWeight: "900"
+  },
+  premiumSnippetSubtitle: {
+    marginTop: 4,
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "700"
+  },
   aboutIntro: {
     gap: 14,
     paddingHorizontal: 2,
@@ -991,6 +1131,19 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 16,
     fontWeight: "800"
+  },
+  accountLinkRow: {
+    minHeight: 38,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    paddingVertical: 3
+  },
+  accountLinkText: {
+    flex: 1,
+    color: colors.ink,
+    fontSize: 15,
+    fontWeight: "600"
   },
   inlineInput: {
     flex: 1,
@@ -1162,6 +1315,70 @@ const styles = StyleSheet.create({
   },
   deleteRequestedText: {
     color: colors.green
+  },
+  guestAccountPanel: {
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+    padding: 20,
+    gap: 14,
+    alignItems: "center",
+    ...elevations.level1
+  },
+  guestAccountIcon: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginBottom: 2
+  },
+  guestAccountTitle: {
+    color: colors.ink,
+    fontSize: 29,
+    lineHeight: 43,
+    paddingTop: 5,
+    fontFamily: fonts.brand,
+    textAlign: "center"
+  },
+  guestAccountSubtitle: {
+    color: colors.muted,
+    fontSize: 16,
+    lineHeight: 23,
+    textAlign: "center",
+    marginBottom: 4
+  },
+  guestPrimaryButton: {
+    width: "100%",
+    minHeight: 54,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.berry
+  },
+  guestPrimaryText: {
+    color: colors.white,
+    fontSize: 17,
+    fontWeight: "900"
+  },
+  guestAppleButton: {
+    width: "100%",
+    minHeight: 54,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 9,
+    backgroundColor: colors.ink
+  },
+  guestAppleText: {
+    color: colors.white,
+    fontSize: 17,
+    fontWeight: "900"
   },
   supportButton: {
     minHeight: 54,

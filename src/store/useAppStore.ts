@@ -15,6 +15,7 @@ type AppState = {
   recommendationPreferences: string[];
   notificationsEnabled: boolean;
   safetyAcknowledged: boolean;
+  isGuest: boolean;
   favoriteIds: string[];
   shoppingRecipeIds: string[];
   metric: boolean;
@@ -44,6 +45,7 @@ export type OnboardingData = {
   recommendationPreferences: string[];
   notificationsEnabled: boolean;
   safetyAcknowledged: boolean;
+  isGuest?: boolean;
 };
 
 export const useAppStore = create<AppState>()(
@@ -61,6 +63,7 @@ export const useAppStore = create<AppState>()(
       recommendationPreferences: [],
       notificationsEnabled: false,
       safetyAcknowledged: false,
+      isGuest: false,
       favoriteIds: [],
       shoppingRecipeIds: [],
       metric: true,
@@ -98,7 +101,8 @@ export const useAppStore = create<AppState>()(
           favoriteCategories: data.favoriteCategories,
           recommendationPreferences: data.recommendationPreferences,
           notificationsEnabled: data.notificationsEnabled,
-          safetyAcknowledged: data.safetyAcknowledged
+          safetyAcknowledged: data.safetyAcknowledged,
+          isGuest: data.isGuest ?? false
         }),
       updateAccountProfile: (data) =>
         set((state) => ({
@@ -114,7 +118,8 @@ export const useAppStore = create<AppState>()(
           favoriteCategories: data.favoriteCategories ?? state.favoriteCategories,
           recommendationPreferences: data.recommendationPreferences ?? state.recommendationPreferences,
           notificationsEnabled: data.notificationsEnabled ?? state.notificationsEnabled,
-          safetyAcknowledged: data.safetyAcknowledged ?? state.safetyAcknowledged
+          safetyAcknowledged: data.safetyAcknowledged ?? state.safetyAcknowledged,
+          isGuest: data.isGuest ?? state.isGuest
         })),
       redoOnboarding: () => set({ onboardingCompleted: false }),
       setHasHydrated: (hasHydrated) => set({ hasHydrated }),

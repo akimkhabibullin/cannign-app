@@ -29,7 +29,7 @@ export function AppNavigator() {
     >
       <Stack.Screen name="Tabs" component={SwipeTabs} options={{ headerShown: false }} />
       <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} options={{ title: "Recipe" }} />
-      <Stack.Screen name="Account" component={AccountScreen} options={{ title: "Account" }} />
+      <Stack.Screen name="Account" component={AccountScreen} options={{ title: "Account", headerBackTitle: "Back" }} />
       <Stack.Screen name="Premium" component={PremiumScreen} options={{ title: "Premium" }} />
       <Stack.Screen name="About" component={AboutScreen} options={{ title: "About Zagotovki" }} />
       <Stack.Screen name="FoodSafetyDisclaimer" component={FoodSafetyDisclaimerScreen} options={{ title: "Food Safety" }} />

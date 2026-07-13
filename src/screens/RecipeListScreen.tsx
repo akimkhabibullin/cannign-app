@@ -14,7 +14,12 @@ import { colors, fonts } from "../theme/theme";
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
-export function RecipeListScreen() {
+type Props = {
+  initialQuery?: string;
+  requestKey?: number;
+};
+
+export function RecipeListScreen({ initialQuery, requestKey }: Props) {
   const navigation = useNavigation<Navigation>();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<RecipeCategory | "All" | "Premium">("All");
@@ -33,6 +38,13 @@ export function RecipeListScreen() {
       void loadRecipes();
     }
   }, [hasLoaded, loadRecipes]);
+
+  useEffect(() => {
+    if (initialQuery !== undefined) {
+      setQuery(initialQuery);
+      setCategory("All");
+    }
+  }, [initialQuery, requestKey]);
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();

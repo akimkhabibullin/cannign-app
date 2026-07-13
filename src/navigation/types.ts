@@ -1,7 +1,7 @@
 export type TabName = "Home" | "Recipes" | "Favorites" | "Shopping";
 
 export type RootStackParamList = {
-  Tabs: { screen?: TabName } | undefined;
+  Tabs: { screen?: TabName; recipeQuery?: string; requestKey?: number } | undefined;
   RecipeDetail: { recipeId: string };
   Account: undefined;
   Premium: undefined;
